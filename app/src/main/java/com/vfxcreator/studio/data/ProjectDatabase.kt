@@ -1,0 +1,88 @@
+package com.vfxcreator.studio.data
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+
+data class StudioProject(
+    val id: Long,
+    val name: String,
+    val createdAt: Long,
+    val updatedAt: Long
+)
+
+class ProjectDatabase(context: Context) : SQLiteOpenHelper(
+    context.applicationContext,
+    DATABASE_NAME,
+    null,
+    DATABASE_VERSION
+) {
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE $TABLE_PROJECTS (
+                $COLUMN_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                $COLUMN_NAME TEXT NOT NULL,
+                $COLUMN_CREATED_AT INTEGER NOT NULL,
+                $COLUMN_UPDATED_AT INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // Future schema changes must use explicit migrations to preserve projects.
+    }
+
+    fun getProjects(): List<StudioProject> {
+        val projects = mutableListOf<StudioProject>()
+        readableDatabase.query(
+            TABLE_PROJECTS,
+            arrayOf(COLUMN_ID, COLUMN_NAME, COLUMN_CREATED_AT, COLUMN_UPDATED_AT),
+            null,
+            null,
+            null,
+            null,
+            "$COLUMN_UPDATED_AT DESC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                projects += StudioProject(
+                    id = cursor.getLong(0),
+                    name = cursor.getString(1),
+                    createdAt = cursor.getLong(2),
+                    updatedAt = cursor.getLong(3)
+                )
+            }
+        }
+        return projects
+    }
+
+    fun createProject(name: String): Long {
+        val now = System.currentTimeMillis()
+        val values = ContentValues().apply {
+            put(COLUMN_NAME, name.trim())
+            put(COLUMN_CREATED_AT, now)
+            put(COLUMN_UPDATED_AT, now)
+        }
+        return writableDatabase.insertOrThrow(TABLE_PROJECTS, null, values)
+    }
+
+    fun deleteProject(projectId: Long): Boolean {
+        return writableDatabase.delete(
+            TABLE_PROJECTS,
+            "$COLUMN_ID = ?",
+            arrayOf(projectId.toString())
+        ) > 0
+    }
+
+    companion object {
+        private const val DATABASE_NAME = "vfx_creator_studio.db"
+        private const val DATABASE_VERSION = 1
+        private const val TABLE_PROJECTS = "projects"
+        private const val COLUMN_ID = "id"
+        private const val COLUMN_NAME = "name"
+        private const val COLUMN_CREATED_AT = "created_at"
+        private const val COLUMN_UPDATED_AT = "updated_at"
+    }
+}
