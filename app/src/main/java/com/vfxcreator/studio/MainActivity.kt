@@ -222,6 +222,20 @@ private fun VfxCreatorHome(database: ProjectDatabase) {
             onBack = { activeProject = null },
             onImportVideo = {
                 videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+            },
+            onSaveTrim = { startMs, endMs ->
+                scope.launch {
+                    try {
+                        withContext(Dispatchers.IO) { database.updateProjectTrim(openedProject.id, startMs, endMs) }
+                        val refreshed = withContext(Dispatchers.IO) { database.getProjects() }
+                        projects.clear()
+                        projects.addAll(refreshed)
+                        activeProject = refreshed.firstOrNull { it.id == openedProject.id }
+                        message = "Trim points saved."
+                    } catch (error: Exception) {
+                        message = "Could not save trim points: ${error.localizedMessage ?: "unknown error"}"
+                    }
+                }
             }
         )
     } else {
@@ -281,7 +295,7 @@ private fun VfxCreatorHome(database: ProjectDatabase) {
 }
 
 @Composable
-private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVideo: () -> Unit) {
+private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVideo: () -> Unit, onSaveTrim: (Long, Long) -> Unit) {
     val context = LocalContext.current
     val videoUri = project.mediaUri?.let(Uri::parse)
     val player = remember(videoUri) {
@@ -329,10 +343,19 @@ private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVid
                 shape = RoundedCornerShape(12.dp)
             ) { Text(if (videoUri == null) "＋  Import Video" else "＋  Replace Video") }
             Text("TIMELINE", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Surface(color = StudioSurface, shape = RoundedCornerShape(14.dp)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (videoUri == null) "No clips yet" else "1 video clip added", color = StudioText, fontWeight = FontWeight.Bold)
-                    Text("Clip trimming, splitting, tracks and export are next development steps.", color = StudioMuted, fontSize = 12.sp)
+            if (videoUri != null) {
+                ClipTrimPanel(
+                    player = player,
+                    initialStartMs = project.trimStartMs,
+                    initialEndMs = project.trimEndMs,
+                    onSave = onSaveTrim
+                )
+            } else {
+                Surface(color = StudioSurface, shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("No clips yet", color = StudioText, fontWeight = FontWeight.Bold)
+                        Text("Import a video to create your first timeline clip.", color = StudioMuted, fontSize = 12.sp)
+                    }
                 }
             }
         }
@@ -394,4 +417,49 @@ private fun WorkspaceCard(workspace: Workspace, selected: Boolean, onClick: () -
             Text(workspace.status, color = Color(0xFFB9A5FF), fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
     }
+}
+
+@Composable
+private fun ClipTrimPanel(
+    player: ExoPlayer?,
+    initialStartMs: Long,
+    initialEndMs: Long,
+    onSave: (Long, Long) -> Unit
+) {
+    var startMs by remember(initialStartMs) { mutableStateOf(initialStartMs) }
+    var endMs by remember(initialEndMs) { mutableStateOf(initialEndMs) }
+    var status by remember { mutableStateOf("Move the playhead in the preview, then set the in/out points.") }
+    Surface(color = StudioSurface, shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("VIDEO CLIP  •  TRIM", color = StudioText, fontWeight = FontWeight.Bold)
+            Text("IN  ${formatTimecode(startMs)}     OUT  ${if (endMs > 0L) formatTimecode(endMs) else "Not set"}", color = Color(0xFFB9A5FF), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    startMs = (player?.currentPosition ?: 0L).coerceAtLeast(0L)
+                    if (endMs > 0L && endMs <= startMs) endMs = 0L
+                    status = "In point set to ${formatTimecode(startMs)}. Save to keep it."
+                }, enabled = player != null, modifier = Modifier.weight(1f)) { Text("Set IN") }
+                OutlinedButton(onClick = {
+                    val position = player?.currentPosition ?: 0L
+                    if (position > startMs) { endMs = position; status = "Out point set to ${formatTimecode(endMs)}. Save to keep it." }
+                    else status = "OUT must be later than IN."
+                }, enabled = player != null, modifier = Modifier.weight(1f)) { Text("Set OUT") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { onSave(startMs, endMs); status = "Trim points saved to this project." }, enabled = player != null && (endMs == 0L || endMs > startMs), modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = StudioAccent)) { Text("Save Trim") }
+                OutlinedButton(onClick = { startMs = 0L; endMs = 0L; onSave(0L, 0L); status = "Trim points reset." }, enabled = player != null, modifier = Modifier.weight(1f)) { Text("Reset") }
+            }
+            Text(status, color = StudioMuted, fontSize = 11.sp)
+            Text("Saved edit points define the clip range. Actual trimmed MP4 rendering is a separate export step.", color = StudioMuted, fontSize = 10.sp, lineHeight = 15.sp)
+        }
+    }
+}
+
+private fun formatTimecode(milliseconds: Long): String {
+    val safeMs = milliseconds.coerceAtLeast(0L)
+    val totalSeconds = safeMs / 1000L
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    val millis = (safeMs % 1000L) / 10L
+    return String.format(Locale.getDefault(), "%02d:%02d.%02d", minutes, seconds, millis)
 }
