@@ -1,0 +1,67 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#080812">
+<title>VFX Creator Studio</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#080812;color:#fff;font-family:Arial,sans-serif;min-height:100vh}
+header{padding:22px 18px;background:#101020;border-bottom:1px solid #29264b}
+.logo{font-size:23px;font-weight:900;letter-spacing:1px}
+.logo span{color:#9b72ff}
+header p{font-size:11px;color:#999;margin-top:7px;letter-spacing:2px}
+main{padding:20px;max-width:1100px;margin:auto}
+.hero{padding:25px 20px;border:1px solid #51409b;border-radius:17px;background:linear-gradient(135deg,#211444,#101020 70%)}
+.hero small{color:#b99cff;letter-spacing:2px}
+.hero h1{font-size:29px;margin:13px 0}
+.hero p{color:#bbb;font-size:13px;line-height:1.7}
+.section-title{font-size:19px;margin:27px 0 15px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{background:#121221;border:1px solid #292943;border-radius:14px;padding:17px;min-height:125px}
+.card .icon{font-size:27px;margin-bottom:13px}
+.card h3{font-size:14px;margin-bottom:7px}
+.card p{font-size:11px;color:#999;line-height:1.5}
+button{background:#8656ff;color:white;border:0;border-radius:9px;padding:12px 17px;font-weight:bold;margin-top:17px;cursor:pointer}
+button:active{transform:scale(.97)}
+.status{color:#a98aff;font-size:11px;margin-top:15px}
+footer{text-align:center;padding:30px;color:#777;font-size:11px}
+@media(min-width:700px){.grid{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">VFX <span>CREATOR</span> STUDIO</div>
+<p>VISUAL EFFECTS CREATION PLATFORM</p>
+</header>
+<main>
+<section class="hero">
+<small>WELCOME TO YOUR VFX WORLD</small>
+<h1>Create Beyond Reality.</h1>
+<p>Explore visual effects, CGI, motion graphics, compositing and cinematic creativity from one workspace.</p>
+<button onclick="showMessage('Your creative workspace is ready for development.')">Open Workspace</button>
+<div class="status">● STUDIO INITIALIZED</div>
+</section>
+
+<h2 class="section-title">Creative Modules</h2>
+<section class="grid">
+<div class="card"><div class="icon">🎬</div><h3>Video Effects</h3><p>Explore video effects and editing techniques.</p></div>
+<div class="card"><div class="icon">🧊</div><h3>CGI & 3D</h3><p>Learn 3D models, rendering and CGI.</p></div>
+<div class="card"><div class="icon">🟩</div><h3>Green Screen</h3><p>Learn chroma key and compositing.</p></div>
+<div class="card"><div class="icon">✨</div><h3>Particle Effects</h3><p>Explore sparks, smoke and simulations.</p></div>
+<div class="card"><div class="icon">🎨</div><h3>Motion Graphics</h3><p>Learn animation and visual design.</p></div>
+<div class="card"><div class="icon">📷</div><h3>Camera Tracking</h3><p>Understand motion tracking and VFX.</p></div>
+<div class="card"><div class="icon">🌌</div><h3>Cinematic Effects</h3><p>Explore cinematic visual techniques.</p></div>
+<div class="card"><div class="icon">📚</div><h3>VFX Academy</h3><p>Learn VFX from beginner to advanced.</p></div>
+</section>
+</main>
+<footer>VFX CREATOR STUDIO · VERSION 1.0</footer>
+<script>
+function showMessage(message){
+alert(message);
+}
+</script>
+</body>
+</html>
