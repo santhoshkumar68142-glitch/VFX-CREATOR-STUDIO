@@ -9,7 +9,8 @@ data class StudioProject(
     val id: Long,
     val name: String,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val mediaUri: String?
 )
 
 class ProjectDatabase(context: Context) : SQLiteOpenHelper(
@@ -25,33 +26,33 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
                 $COLUMN_ID INTEGER PRIMARY KEY AUTOINCREMENT,
                 $COLUMN_NAME TEXT NOT NULL,
                 $COLUMN_CREATED_AT INTEGER NOT NULL,
-                $COLUMN_UPDATED_AT INTEGER NOT NULL
+                $COLUMN_UPDATED_AT INTEGER NOT NULL,
+                $COLUMN_MEDIA_URI TEXT
             )
             """.trimIndent()
         )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Future schema changes must use explicit migrations to preserve projects.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE $TABLE_PROJECTS ADD COLUMN $COLUMN_MEDIA_URI TEXT")
+        }
     }
 
     fun getProjects(): List<StudioProject> {
         val projects = mutableListOf<StudioProject>()
         readableDatabase.query(
             TABLE_PROJECTS,
-            arrayOf(COLUMN_ID, COLUMN_NAME, COLUMN_CREATED_AT, COLUMN_UPDATED_AT),
-            null,
-            null,
-            null,
-            null,
-            "$COLUMN_UPDATED_AT DESC"
+            arrayOf(COLUMN_ID, COLUMN_NAME, COLUMN_CREATED_AT, COLUMN_UPDATED_AT, COLUMN_MEDIA_URI),
+            null, null, null, null, "$COLUMN_UPDATED_AT DESC"
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 projects += StudioProject(
                     id = cursor.getLong(0),
                     name = cursor.getString(1),
                     createdAt = cursor.getLong(2),
-                    updatedAt = cursor.getLong(3)
+                    updatedAt = cursor.getLong(3),
+                    mediaUri = if (cursor.isNull(4)) null else cursor.getString(4)
                 )
             }
         }
@@ -68,21 +69,25 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         return writableDatabase.insertOrThrow(TABLE_PROJECTS, null, values)
     }
 
-    fun deleteProject(projectId: Long): Boolean {
-        return writableDatabase.delete(
-            TABLE_PROJECTS,
-            "$COLUMN_ID = ?",
-            arrayOf(projectId.toString())
-        ) > 0
+    fun updateProjectMedia(projectId: Long, mediaUri: String) {
+        val values = ContentValues().apply {
+            put(COLUMN_MEDIA_URI, mediaUri)
+            put(COLUMN_UPDATED_AT, System.currentTimeMillis())
+        }
+        writableDatabase.update(TABLE_PROJECTS, values, "$COLUMN_ID = ?", arrayOf(projectId.toString()))
     }
+
+    fun deleteProject(projectId: Long): Boolean =
+        writableDatabase.delete(TABLE_PROJECTS, "$COLUMN_ID = ?", arrayOf(projectId.toString())) > 0
 
     companion object {
         private const val DATABASE_NAME = "vfx_creator_studio.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
         private const val TABLE_PROJECTS = "projects"
         private const val COLUMN_ID = "id"
         private const val COLUMN_NAME = "name"
         private const val COLUMN_CREATED_AT = "created_at"
         private const val COLUMN_UPDATED_AT = "updated_at"
+        private const val COLUMN_MEDIA_URI = "media_uri"
     }
 }
