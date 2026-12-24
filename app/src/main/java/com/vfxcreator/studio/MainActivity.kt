@@ -1,8 +1,12 @@
 package com.vfxcreator.studio
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,16 +23,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,9 +47,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import com.vfxcreator.studio.data.ProjectDatabase
+import com.vfxcreator.studio.data.StudioProject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val StudioBackground = Color(0xFF090B12)
 private val StudioSurface = Color(0xFF151A27)
@@ -51,11 +73,8 @@ private val StudioMuted = Color(0xFFA7A4B8)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            VfxStudioTheme {
-                VfxCreatorHome()
-            }
-        }
+        val database = ProjectDatabase(applicationContext)
+        setContent { VfxStudioTheme { VfxCreatorHome(database) } }
     }
 }
 
@@ -75,25 +94,47 @@ private fun VfxStudioTheme(content: @Composable () -> Unit) {
     )
 }
 
-private data class StudioProject(
-    val name: String,
-    val description: String
-)
-
-private data class Workspace(
-    val name: String,
-    val description: String,
-    val status: String
-)
+private data class Workspace(val name: String, val description: String, val status: String)
 
 @Composable
-private fun VfxCreatorHome() {
+private fun VfxCreatorHome(database: ProjectDatabase) {
+    val context = LocalContext.current
     val projects = remember { mutableStateListOf<StudioProject>() }
+    val scope = rememberCoroutineScope()
     var selectedWorkspace by remember { mutableStateOf("Home Studio") }
-    var message by remember { mutableStateOf("Your creative workspace is ready.") }
+    var message by remember { mutableStateOf("Projects are saved on this device.") }
+    var showCreateDialog by remember { mutableStateOf(false) }
+    var projectName by remember { mutableStateOf("") }
+    var pendingDelete by remember { mutableStateOf<StudioProject?>(null) }
+    var activeProject by remember { mutableStateOf<StudioProject?>(null) }
+
+    val videoPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        val project = activeProject
+        if (uri != null && project != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {
+                // Some picker providers grant a temporary read permission only.
+            }
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) { database.updateProjectMedia(project.id, uri.toString()) }
+                    val refreshed = withContext(Dispatchers.IO) { database.getProjects() }
+                    projects.clear()
+                    projects.addAll(refreshed)
+                    activeProject = refreshed.firstOrNull { it.id == project.id }
+                    message = "Video added to project."
+                } catch (error: Exception) {
+                    message = "Could not save video: ${error.localizedMessage ?: "unknown error"}"
+                }
+            }
+        }
+    }
 
     val workspaces = listOf(
-        Workspace("Video Editor", "Timeline, clips, layers and transitions", "PLANNED"),
+        Workspace("Video Editor", "Import and preview video clips", "IN DEVELOPMENT"),
         Workspace("Advanced VFX", "Masks, chroma key and compositing", "PLANNED"),
         Workspace("3D & CGI", "Models, materials, lighting and animation", "PLANNED"),
         Workspace("Motion Graphics", "Animated text, shapes and keyframes", "PLANNED"),
@@ -103,138 +144,135 @@ private fun VfxCreatorHome() {
         Workspace("Export Center", "Render settings and output management", "PLANNED")
     )
 
-    Scaffold(
-        containerColor = StudioBackground
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "VFX CREATOR STUDIO",
-                        color = StudioText,
-                        fontSize = 23.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        text = "CREATE  •  EDIT  •  ANIMATE  •  TRANSFORM",
-                        color = StudioMuted,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp
-                    )
-                }
-            }
+    LaunchedEffect(database) {
+        val saved = withContext(Dispatchers.IO) { database.getProjects() }
+        projects.clear()
+        projects.addAll(saved)
+    }
 
-            item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = StudioSurface),
-                    shape = RoundedCornerShape(22.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = "Your mobile creative studio",
-                            color = StudioText,
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "A native Android foundation for professional video editing, VFX, motion graphics and 3D creation.",
-                            color = StudioMuted,
-                            fontSize = 14.sp,
-                            lineHeight = 21.sp
-                        )
-                        Button(
-                            onClick = {
-                                val number = projects.size + 1
-                                projects.add(
-                                    StudioProject(
-                                        name = "Untitled Project $number",
-                                        description = "New project • Not yet edited"
-                                    )
-                                )
-                                message = "Project created successfully."
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = StudioAccent),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("＋  Create New Project", fontWeight = FontWeight.Bold)
-                        }
-                        Text(text = message, color = Color(0xFFB9A5FF), fontSize = 12.sp)
-                    }
-                }
-            }
+    BackHandler(enabled = activeProject != null) { activeProject = null }
 
-            item {
-                SectionHeading(title = "PROJECTS", subtitle = "${projects.size} projects")
-            }
-
-            if (projects.isEmpty()) {
-                item {
-                    EmptyProjectCard()
-                }
-            } else {
-                items(projects) { project ->
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = StudioSurface),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(project.name, color = StudioText, fontWeight = FontWeight.Bold)
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(project.description, color = StudioMuted, fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-
-            item {
-                SectionHeading(title = "CREATIVE WORKSPACES", subtitle = "Choose a workspace")
-            }
-
-            items(workspaces) { workspace ->
-                WorkspaceCard(
-                    workspace = workspace,
-                    selected = selectedWorkspace == workspace.name,
-                    onClick = {
-                        selectedWorkspace = workspace.name
-                        message = "${workspace.name} selected. Its editing tools will be added in upcoming development phases."
-                    }
+    if (showCreateDialog) {
+        AlertDialog(
+            onDismissRequest = { showCreateDialog = false },
+            containerColor = StudioSurface,
+            title = { Text("Create project", color = StudioText) },
+            text = {
+                OutlinedTextField(
+                    value = projectName,
+                    onValueChange = { projectName = it.take(48) },
+                    label = { Text("Project name") },
+                    singleLine = true
                 )
-            }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val cleanName = projectName.trim()
+                        showCreateDialog = false
+                        projectName = ""
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) { database.createProject(cleanName) }
+                                val refreshed = withContext(Dispatchers.IO) { database.getProjects() }
+                                projects.clear()
+                                projects.addAll(refreshed)
+                                message = "Project saved on this device."
+                            } catch (error: Exception) {
+                                message = "Could not save project: ${error.localizedMessage ?: "unknown error"}"
+                            }
+                        }
+                    },
+                    enabled = projectName.trim().isNotEmpty(),
+                    colors = ButtonDefaults.buttonColors(containerColor = StudioAccent)
+                ) { Text("Create") }
+            },
+            dismissButton = { OutlinedButton(onClick = { showCreateDialog = false }) { Text("Cancel") } }
+        )
+    }
 
-            item {
-                Surface(
-                    color = Color(0xFF101522),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .background(Color(0xFF34D399), RoundedCornerShape(50))
-                        )
-                        Text(
-                            text = "  FOUNDATION BUILD  •  v0.1.0",
-                            color = StudioMuted,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+    pendingDelete?.let { project ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            containerColor = StudioSurface,
+            title = { Text("Delete project?", color = StudioText) },
+            text = { Text("\"${project.name}\" will be removed from this device.", color = StudioMuted) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingDelete = null
+                        scope.launch {
+                            withContext(Dispatchers.IO) { database.deleteProject(project.id) }
+                            projects.removeAll { it.id == project.id }
+                            if (activeProject?.id == project.id) activeProject = null
+                            message = "Project deleted."
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C))
+                ) { Text("Delete") }
+            },
+            dismissButton = { OutlinedButton(onClick = { pendingDelete = null }) { Text("Cancel") } }
+        )
+    }
+
+    val openedProject = activeProject
+    if (openedProject != null) {
+        EditorScreen(
+            project = openedProject,
+            onBack = { activeProject = null },
+            onImportVideo = {
+                videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+            }
+        )
+    } else {
+        Scaffold(containerColor = StudioBackground) { innerPadding ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
+                contentPadding = PaddingValues(20.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("VFX CREATOR STUDIO", color = StudioText, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("CREATE  •  EDIT  •  ANIMATE  •  TRANSFORM", color = StudioMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                    }
+                }
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = StudioSurface), shape = RoundedCornerShape(22.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Your mobile creative studio", color = StudioText, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            Text("Create projects, import videos and start building your edits.", color = StudioMuted, fontSize = 14.sp, lineHeight = 21.sp)
+                            Button(
+                                onClick = { projectName = "Untitled Project ${projects.size + 1}"; showCreateDialog = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = StudioAccent),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text("＋  Create New Project", fontWeight = FontWeight.Bold) }
+                            Text(message, color = Color(0xFFB9A5FF), fontSize = 12.sp)
+                        }
+                    }
+                }
+                item { SectionHeading("PROJECTS", "${projects.size} saved") }
+                if (projects.isEmpty()) item { EmptyProjectCard() }
+                else items(projects, key = { it.id }) { project ->
+                    ProjectCard(
+                        project = project,
+                        onOpen = { activeProject = project },
+                        onDelete = { pendingDelete = project }
+                    )
+                }
+                item { SectionHeading("CREATIVE WORKSPACES", "Choose a workspace") }
+                items(workspaces) { workspace ->
+                    WorkspaceCard(workspace, selectedWorkspace == workspace.name) {
+                        selectedWorkspace = workspace.name
+                        message = "${workspace.name}: open a project to start working."
+                    }
+                }
+                item {
+                    Surface(color = Color(0xFF101522), shape = RoundedCornerShape(14.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(8.dp).background(Color(0xFF34D399), RoundedCornerShape(50)))
+                            Text("  NATIVE ANDROID  •  v0.3.0", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -243,12 +281,88 @@ private fun VfxCreatorHome() {
 }
 
 @Composable
-private fun SectionHeading(title: String, subtitle: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Bottom
+private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVideo: () -> Unit) {
+    val context = LocalContext.current
+    val videoUri = project.mediaUri?.let(Uri::parse)
+    val player = remember(videoUri) {
+        if (videoUri == null) null else ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(videoUri))
+            prepare()
+            playWhenReady = false
+        }
+    }
+    DisposableEffect(player) {
+        onDispose { player?.release() }
+    }
+
+    Scaffold(containerColor = StudioBackground) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("‹  PROJECTS", color = Color(0xFFB9A5FF), fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(8.dp))
+                Text("EDITOR", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(project.name, color = StudioText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("MEDIA PREVIEW", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            if (player != null) {
+                AndroidView(
+                    factory = { viewContext -> PlayerView(viewContext).apply { this.player = player; useController = true } },
+                    modifier = Modifier.fillMaxWidth().height(230.dp)
+                )
+            } else {
+                Box(
+                    Modifier.fillMaxWidth().height(230.dp).background(Color(0xFF05070C), RoundedCornerShape(16.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("No video imported", color = StudioText, fontWeight = FontWeight.SemiBold)
+                        Text("Choose a video from your phone gallery.", color = StudioMuted, fontSize = 12.sp)
+                    }
+                }
+            }
+            Button(
+                onClick = onImportVideo,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = StudioAccent),
+                shape = RoundedCornerShape(12.dp)
+            ) { Text(if (videoUri == null) "＋  Import Video" else "＋  Replace Video") }
+            Text("TIMELINE", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Surface(color = StudioSurface, shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (videoUri == null) "No clips yet" else "1 video clip added", color = StudioText, fontWeight = FontWeight.Bold)
+                    Text("Clip trimming, splitting, tracks and export are next development steps.", color = StudioMuted, fontSize = 12.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProjectCard(project: StudioProject, onOpen: () -> Unit, onDelete: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
+        colors = CardDefaults.cardColors(containerColor = StudioSurface),
+        shape = RoundedCornerShape(14.dp)
     ) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(project.name, color = StudioText, fontWeight = FontWeight.Bold)
+                Text(if (project.mediaUri == null) "No media • Updated ${formatDate(project.updatedAt)}" else "Video imported • Updated ${formatDate(project.updatedAt)}", color = StudioMuted, fontSize = 12.sp)
+                Text("TAP TO OPEN", color = Color(0xFFB9A5FF), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+            Text("DELETE", color = Color(0xFFFCA5A5), fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onDelete).padding(8.dp))
+        }
+    }
+}
+
+private fun formatDate(timestamp: Long): String =
+    SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(Date(timestamp))
+
+@Composable
+private fun SectionHeading(title: String, subtitle: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
         Text(title, color = StudioText, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
         Text(subtitle, color = StudioMuted, fontSize = 11.sp)
     }
@@ -256,71 +370,28 @@ private fun SectionHeading(title: String, subtitle: String) {
 
 @Composable
 private fun EmptyProjectCard() {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF101522)),
-        shape = RoundedCornerShape(14.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF101522)), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("No projects yet", color = StudioText, fontWeight = FontWeight.SemiBold)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                "Create your first project to get started.",
-                color = StudioMuted,
-                fontSize = 12.sp
-            )
+            Spacer(Modifier.height(4.dp))
+            Text("Create your first project to get started.", color = StudioMuted, fontSize = 12.sp)
         }
     }
 }
 
 @Composable
-private fun WorkspaceCard(
-    workspace: Workspace,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
+private fun WorkspaceCard(workspace: Workspace, selected: Boolean, onClick: () -> Unit) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) Color(0xFF292044) else StudioSurface
-        ),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFF292044) else StudioSurface),
         shape = RoundedCornerShape(14.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    workspace.name,
-                    color = StudioText,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp
-                )
-                Text(
-                    workspace.description,
-                    color = StudioMuted,
-                    fontSize = 12.sp
-                )
+        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(workspace.name, color = StudioText, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(workspace.description, color = StudioMuted, fontSize = 12.sp)
             }
-            Text(
-                workspace.status,
-                color = Color(0xFFB9A5FF),
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Text(workspace.status, color = Color(0xFFB9A5FF), fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
