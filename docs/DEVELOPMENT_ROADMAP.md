@@ -7,16 +7,16 @@
 - [x] Add initial Android Gradle project.
 - [x] Add first native Home Studio screen.
 - [x] Add GitHub Actions debug build workflow.
-- [ ] Run and verify first Android build.
-- [ ] Test installation on a physical Android device.
+- [x] Run and verify first Android debug build; APK artifact uploaded.
+- [ ] Test installation on a physical Android device (awaiting device-side verification).
 
 ## Phase 1 — Foundation
 
-- Project creation and naming.
-- Persistent project metadata with Room.
-- Media import using Android Photo Picker / Storage Access Framework.
-- Project file format and recovery.
-- Navigation and design system.
+- [x] Project creation and naming.
+- [x] Persistent project metadata using SQLite.
+- [ ] Media import using Android Photo Picker / Storage Access Framework.
+- [ ] Project file format and recovery.
+- [ ] Navigation and design system.
 
 ## Phase 2 — Core video editing
 
