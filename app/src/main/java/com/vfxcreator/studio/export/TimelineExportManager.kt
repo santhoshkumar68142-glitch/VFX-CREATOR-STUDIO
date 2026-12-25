@@ -264,7 +264,6 @@ class TimelineExportManager(
         transformer = null
         outputFile?.delete()
         outputFile = null
-        deleteAuxiliaryFiles()
     }
 
     fun close() {
