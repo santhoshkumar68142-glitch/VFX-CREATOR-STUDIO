@@ -63,6 +63,8 @@ import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.delay
 import com.vfxcreator.studio.data.ProjectDatabase
 import com.vfxcreator.studio.data.ProjectClip
+import com.vfxcreator.studio.data.TrackType
+import com.vfxcreator.studio.data.StudioTrack
 import com.vfxcreator.studio.data.StudioProject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -531,6 +533,7 @@ private fun EditorScreen(
                 Text("＋  ADD ANOTHER VIDEO CLIP")
             }
             Text("TIMELINE", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            TrackManagerPanel(database = database, projectId = project.id)
             if (videoUri != null) {
                 ClipTimelinePanel(
                     database = database,
@@ -559,6 +562,96 @@ private fun EditorScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TrackManagerPanel(database: ProjectDatabase, projectId: Long) {
+    val scope = rememberCoroutineScope()
+    val tracks = remember(projectId) { mutableStateListOf<StudioTrack>() }
+    var status by remember(projectId) { mutableStateOf("Track changes are saved in this project.") }
+
+    fun refreshTracks() {
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) { database.getTracks(projectId) }
+            tracks.clear()
+            tracks.addAll(loaded)
+        }
+    }
+
+    LaunchedEffect(projectId) {
+        withContext(Dispatchers.IO) { database.ensureDefaultTracks(projectId) }
+        refreshTracks()
+    }
+
+    Surface(color = Color(0xFF111827), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("TRACK MANAGER", color = StudioText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("${tracks.size} tracks", color = Color(0xFFB9A5FF), fontSize = 10.sp)
+            }
+            tracks.forEach { track ->
+                Row(
+                    Modifier.fillMaxWidth().background(Color(0xFF20283A), RoundedCornerShape(8.dp)).padding(9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(track.name, color = StudioText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("TRACK ${track.index + 1} • ${track.type.name}", color = StudioMuted, fontSize = 9.sp)
+                    }
+                    Text(
+                        if (track.muted) "MUTED" else "ACTIVE",
+                        color = if (track.muted) Color(0xFFFCA5A5) else Color(0xFF86EFAC),
+                        fontSize = 9.sp,
+                        modifier = Modifier.clickable {
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    database.updateTrackState(track.id, !track.muted, track.hidden, track.locked)
+                                }
+                                refreshTracks()
+                            }
+                        }.padding(6.dp)
+                    )
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(TrackType.VIDEO, TrackType.AUDIO, TrackType.TEXT).forEach { type ->
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    database.createTrack(projectId, "${type.name.lowercase()} ${tracks.count { it.type == type } + 1}", type)
+                                }
+                                refreshTracks()
+                                status = "${type.name} track added."
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 3.dp, vertical = 7.dp)
+                    ) { Text("+ ${type.name}", fontSize = 9.sp) }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(TrackType.GRAPHICS, TrackType.EFFECTS, TrackType.THREE_D).forEach { type ->
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    database.createTrack(projectId, "${type.name.lowercase()} ${tracks.count { it.type == type } + 1}", type)
+                                }
+                                refreshTracks()
+                                status = "${type.name} track added."
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 3.dp, vertical = 7.dp)
+                    ) { Text("+ ${type.name}", fontSize = 8.sp) }
+                }
+            }
+            Text(status, color = StudioMuted, fontSize = 9.sp)
+            Text("Tracks and mute state are saved. Layer compositing and clip routing are still under development.", color = StudioMuted, fontSize = 9.sp)
         }
     }
 }
