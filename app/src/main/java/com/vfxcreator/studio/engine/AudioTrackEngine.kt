@@ -1,6 +1,8 @@
 package com.vfxcreator.studio.engine
 
 import com.vfxcreator.studio.data.ProjectAudioClip
+import com.vfxcreator.studio.data.StudioTrack
+import com.vfxcreator.studio.data.TrackType
 
 object AudioTrackEngine {
     fun timelineEndMs(clips: List<ProjectAudioClip>): Long =
@@ -13,6 +15,24 @@ object AudioTrackEngine {
                 playheadMs >= clip.timelineStartMs &&
                 playheadMs < clip.timelineEndMs
         }.sortedWith(compareBy<ProjectAudioClip> { it.trackId }.thenBy { it.timelineStartMs })
+
+    fun exportableClips(
+        clips: List<ProjectAudioClip>,
+        tracks: List<StudioTrack>
+    ): List<ProjectAudioClip> {
+        val enabledAudioTrackIds = tracks
+            .filter { it.type == TrackType.AUDIO && !it.muted }
+            .map { it.id }
+            .toSet()
+        return clips
+            .filter {
+                !it.muted && it.volume > 0f &&
+                    it.trackId in enabledAudioTrackIds &&
+                    it.sourceDurationMs > 0L &&
+                    it.timelineStartMs >= 0L
+            }
+            .sortedBy { it.timelineStartMs }
+    }
 
     fun effectiveGain(clipVolume: Float, clipMuted: Boolean, trackMuted: Boolean): Float =
         if (clipMuted || trackMuted) 0f else clipVolume.coerceIn(0f, 1f)
