@@ -174,7 +174,7 @@ class TimelineExportManager(
                             mainHandler.post {
                                 transformer = null
                                 outputFile = null
-                                            onError(error.localizedMessage ?: "Could not save the combined timeline.")
+                                onError(error.localizedMessage ?: "Could not save the combined timeline.")
                             }
                         }
                     }
@@ -188,7 +188,7 @@ class TimelineExportManager(
                     outputFile?.delete()
                     outputFile = null
                     transformer = null
-                            this@TimelineExportManager.onError(
+                    this@TimelineExportManager.onError(
                         exportException.localizedMessage ?: "Timeline export failed."
                     )
                 }
