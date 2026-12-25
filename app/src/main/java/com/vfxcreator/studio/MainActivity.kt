@@ -65,12 +65,14 @@ import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.delay
 import com.vfxcreator.studio.data.ProjectDatabase
 import com.vfxcreator.studio.data.ProjectClip
+import com.vfxcreator.studio.data.ProjectAudioClip
 import com.vfxcreator.studio.data.TrackType
 import com.vfxcreator.studio.data.StudioTrack
 import com.vfxcreator.studio.data.LayerType
 import com.vfxcreator.studio.data.StudioEffect
 import com.vfxcreator.studio.engine.VideoFilterPreset
 import com.vfxcreator.studio.engine.TimelineVisualEffects
+import com.vfxcreator.studio.engine.LiveAudioPreviewMixer
 import com.vfxcreator.studio.data.StudioProject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -420,7 +422,14 @@ private fun EditorScreen(
     var durationMs by remember(player) { mutableStateOf(0L) }
     var isTimelineMode by remember(player) { mutableStateOf(false) }
     val timelineClips = remember(project.id) { mutableStateListOf<ProjectClip>() }
+    val audioClips = remember(project.id) { mutableStateListOf<ProjectAudioClip>() }
+    val audioTracks = remember(project.id) { mutableStateListOf<StudioTrack>() }
+    val audioMixer = remember(context) { LiveAudioPreviewMixer(context) }
     var savedVisualEffects by remember(project.id) { mutableStateOf(emptyList<StudioEffect>()) }
+
+    DisposableEffect(audioMixer) {
+        onDispose { audioMixer.release() }
+    }
 
     LaunchedEffect(player, playbackSpeed, previewVolume, isMuted) {
         player?.setPlaybackSpeed(playbackSpeed.coerceIn(0.25f, 4f))
@@ -457,6 +466,23 @@ private fun EditorScreen(
         timelineClips.addAll(withContext(Dispatchers.IO) { database.getClips(project.id).sortedBy { it.timelineStartMs } })
     }
 
+    LaunchedEffect(project.id, audioMixer) {
+        while (true) {
+            val loadedAudioClips = withContext(Dispatchers.IO) { database.getAudioClips(project.id) }
+            val loadedAudioTracks = withContext(Dispatchers.IO) {
+                database.getTracks(project.id).filter { it.type == TrackType.AUDIO }
+            }
+            if (loadedAudioClips != audioClips.toList() || loadedAudioTracks != audioTracks.toList()) {
+                audioClips.clear()
+                audioClips.addAll(loadedAudioClips)
+                audioTracks.clear()
+                audioTracks.addAll(loadedAudioTracks)
+                audioMixer.updateTimeline(loadedAudioClips, loadedAudioTracks)
+            }
+            delay(700)
+        }
+    }
+
     LaunchedEffect(player, isTimelineMode, timelineClips.size) {
         while (player != null) {
             val activePlayer = player ?: break
@@ -475,6 +501,7 @@ private fun EditorScreen(
                 playheadMs = activePlayer.currentPosition.coerceAtLeast(0L)
                 durationMs = activePlayer.duration.takeIf { it > 0L } ?: 0L
             }
+            audioMixer.syncTo(playheadMs, activePlayer.isPlaying, playbackSpeed)
             delay(200)
         }
     }
