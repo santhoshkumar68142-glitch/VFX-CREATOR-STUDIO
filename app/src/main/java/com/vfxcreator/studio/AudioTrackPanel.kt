@@ -51,7 +51,7 @@ fun AudioTrackPanel(
     val tracks = remember(projectId) { mutableStateListOf<StudioTrack>() }
     val clips = remember(projectId) { mutableStateListOf<ProjectAudioClip>() }
     var selectedTrackId by remember(projectId) { mutableStateOf<Long?>(null) }
-    var status by remember(projectId) { mutableStateOf("Audio clips are saved independently from video clips.") }
+    var status by remember(projectId) { mutableStateOf("Audio clips are saved independently and included in full timeline export.") }
 
     fun refresh() {
         scope.launch {
@@ -203,7 +203,7 @@ fun AudioTrackPanel(
             }
             Text(status, color = AudioPanelMuted, fontSize = 9.sp)
             Text(
-                "Track placement, gain and mute are saved. Live synchronized multi-track mixing and final export integration are the next audio-engine stage.",
+                "Track placement, clip gain and mute are saved. Active audio clips are mixed into full timeline MP4 export at their saved timeline positions. Live synchronized preview mixing is still pending.",
                 color = AudioPanelMuted,
                 fontSize = 9.sp
             )
