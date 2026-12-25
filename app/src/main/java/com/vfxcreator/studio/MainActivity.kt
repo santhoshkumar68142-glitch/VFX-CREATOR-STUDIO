@@ -66,6 +66,9 @@ import com.vfxcreator.studio.data.ProjectClip
 import com.vfxcreator.studio.data.TrackType
 import com.vfxcreator.studio.data.StudioTrack
 import com.vfxcreator.studio.data.LayerType
+import com.vfxcreator.studio.data.StudioEffect
+import com.vfxcreator.studio.engine.VideoFilterPreset
+import com.vfxcreator.studio.engine.TimelineVisualEffects
 import com.vfxcreator.studio.data.StudioProject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -349,6 +352,7 @@ private fun EditorScreen(
     val player = remember(videoUri) {
         if (videoUri == null) null else ExoPlayer.Builder(context).build().apply {
             playWhenReady = false
+            setVideoEffects(emptyList())
         }
     }
     LaunchedEffect(player, videoUri, selectedClipStartMs) {
@@ -366,11 +370,30 @@ private fun EditorScreen(
     var previewVolume by remember(player) { mutableStateOf(1f) }
     var playheadMs by remember(player) { mutableStateOf(0L) }
     var durationMs by remember(player) { mutableStateOf(0L) }
-    LaunchedEffect(player) {
+    var isTimelineMode by remember(player) { mutableStateOf(false) }
+    val timelineClips = remember(project.id) { mutableStateListOf<ProjectClip>() }
+    var savedVisualEffects by remember(project.id) { mutableStateOf(emptyList<StudioEffect>()) }
+
+    LaunchedEffect(project.id) {
+        savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) }
+        timelineClips.clear()
+        timelineClips.addAll(withContext(Dispatchers.IO) { database.getClips(project.id).sortedBy { it.timelineStartMs } })
+    }
+
+    LaunchedEffect(player, isTimelineMode, timelineClips.size) {
         while (player != null) {
             val activePlayer = player ?: break
-            playheadMs = activePlayer.currentPosition.coerceAtLeast(0L)
-            durationMs = activePlayer.duration.takeIf { it > 0L } ?: 0L
+            if (isTimelineMode && timelineClips.isNotEmpty()) {
+                val ordered = timelineClips.sortedBy { it.timelineStartMs }
+                val itemIndex = activePlayer.currentMediaItemIndex.coerceIn(0, ordered.lastIndex)
+                val offset = ordered.take(itemIndex).sumOf { (it.sourceOutMs - it.sourceInMs).coerceAtLeast(0L) }
+                val total = ordered.sumOf { (it.sourceOutMs - it.sourceInMs).coerceAtLeast(0L) }
+                playheadMs = offset + activePlayer.currentPosition.coerceAtLeast(0L)
+                durationMs = total
+            } else {
+                playheadMs = activePlayer.currentPosition.coerceAtLeast(0L)
+                durationMs = activePlayer.duration.takeIf { it > 0L } ?: 0L
+            }
             delay(200)
         }
     }
@@ -393,6 +416,7 @@ private fun EditorScreen(
                         modifier = Modifier.fillMaxSize()
                     )
                     TextOverlayPreview(database = database, projectId = project.id, playheadMs = playheadMs)
+                    TransitionPreviewOverlay(effects = savedVisualEffects, clips = timelineClips, playheadMs = playheadMs)
                 }
             } else {
                 Box(
@@ -412,7 +436,7 @@ private fun EditorScreen(
                         scope.launch {
                             try {
                                 val clips = withContext(Dispatchers.IO) { database.getClips(project.id) }
-                                val mediaItems = withContext(Dispatchers.IO) {
+                                val playablePairs = withContext(Dispatchers.IO) {
                                     clips.sortedBy { it.timelineStartMs }.mapNotNull { clip ->
                                         val sourceEnd = if (clip.sourceOutMs > clip.sourceInMs) {
                                             clip.sourceOutMs
@@ -424,19 +448,23 @@ private fun EditorScreen(
                                             .setStartPositionMs(clip.sourceInMs)
                                             .setEndPositionMs(sourceEnd)
                                             .build()
-                                        MediaItem.Builder()
+                                        val item = MediaItem.Builder()
                                             .setUri(Uri.parse(clip.mediaUri))
                                             .setClippingConfiguration(clipping)
                                             .build()
+                                        clip.copy(sourceOutMs = sourceEnd) to item
                                     }
                                 }
-                                if (mediaItems.isEmpty()) {
+                                if (playablePairs.isEmpty()) {
                                     timelinePlaybackStatus = "No playable clips found. Check imported video access."
                                 } else {
-                                    player.setMediaItems(mediaItems, true)
+                                    timelineClips.clear()
+                                    timelineClips.addAll(playablePairs.map { it.first })
+                                    isTimelineMode = true
+                                    player.setMediaItems(playablePairs.map { it.second }, true)
                                     player.prepare()
                                     player.play()
-                                    timelinePlaybackStatus = "Playing ${mediaItems.size} timeline clips in sequence."
+                                    timelinePlaybackStatus = "Playing ${playablePairs.size} timeline clips in sequence."
                                 }
                             } catch (error: Exception) {
                                 timelinePlaybackStatus = "Timeline playback failed: ${error.localizedMessage ?: "unknown error"}"
@@ -455,7 +483,13 @@ private fun EditorScreen(
                         value = if (durationMs > 0L) playheadMs.coerceIn(0L, durationMs).toFloat() else 0f,
                         onValueChange = { value ->
                             playheadMs = value.toLong()
-                            player.seekTo(playheadMs)
+                            if (isTimelineMode) {
+                                TimelineVisualEffects.resolveSeek(timelineClips, playheadMs)?.let { (index, itemPositionMs) ->
+                                    player.seekTo(index, itemPositionMs)
+                                }
+                            } else {
+                                player.seekTo(playheadMs)
+                            }
                         },
                         valueRange = 0f..(durationMs.coerceAtLeast(1L).toFloat()),
                         enabled = durationMs > 0L
@@ -539,6 +573,16 @@ private fun EditorScreen(
             Text("TIMELINE", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             TrackManagerPanel(database = database, projectId = project.id)
             TextOverlayStudioPanel(database = database, projectId = project.id, playheadMs = playheadMs, defaultDurationMs = durationMs.takeIf { it > 0L } ?: 3000L)
+            TimelineVisualEffectsPanel(
+                database = database,
+                projectId = project.id,
+                onFilterApplied = { preset, strength ->
+                    player?.setVideoEffects(TimelineVisualEffects.buildVideoEffects(preset, strength))
+                },
+                onEffectsChanged = {
+                    scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
+                }
+            )
             if (videoUri != null) {
                 ClipTimelinePanel(
                     database = database,
@@ -547,6 +591,7 @@ private fun EditorScreen(
                     playheadMs = playheadMs,
                     durationMs = durationMs,
                     onSelectClip = { clip ->
+                        isTimelineMode = false
                         selectedClipUri = clip.mediaUri
                         selectedClipStartMs = clip.sourceInMs
                     }
@@ -939,12 +984,13 @@ private fun TimelineExportPanel(database: ProjectDatabase, projectId: Long) {
                     scope.launch {
                         try {
                             val clips = withContext(Dispatchers.IO) { database.getClips(projectId) }
+                            val effects = withContext(Dispatchers.IO) { database.getEffects(projectId) }
                             if (clips.isEmpty()) {
                                 isExporting = false
                                 status = "Add at least one video clip before exporting."
                             } else {
-                                exporter.start(clips)
-                                status = "Exporting ${clips.size} timeline clip(s)..."
+                                exporter.start(clips, effects)
+                                status = "Exporting ${clips.size} timeline clip(s) with saved video filters..."
                             }
                         } catch (error: Exception) {
                             isExporting = false
