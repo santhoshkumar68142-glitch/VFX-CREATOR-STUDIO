@@ -364,6 +364,10 @@ private fun EditorScreen(
             player.playWhenReady = false
         }
     }
+    LaunchedEffect(player, playbackSpeed, previewVolume, isMuted) {
+        player?.setPlaybackSpeed(playbackSpeed.coerceIn(0.25f, 4f))
+        player?.volume = if (isMuted) 0f else previewVolume.coerceIn(0f, 1f)
+    }
     DisposableEffect(player) {
         onDispose { player?.release() }
     }
