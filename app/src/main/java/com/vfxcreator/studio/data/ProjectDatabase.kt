@@ -36,6 +36,7 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
             """.trimIndent()
         )
         createClipsTable(db)
+        createCreativeTables(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -64,9 +65,69 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
                 """.trimIndent()
             )
         }
+        if (oldVersion < 5) createCreativeTables(db)
     }
 
-    private fun createClipsTable(db: SQLiteDatabase) {
+    private fun createCreativeTables(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS studio_tracks (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id INTEGER NOT NULL,
+                name TEXT NOT NULL,
+                track_type TEXT NOT NULL,
+                track_index INTEGER NOT NULL,
+                is_muted INTEGER NOT NULL DEFAULT 0,
+                is_hidden INTEGER NOT NULL DEFAULT 0,
+                is_locked INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS studio_layers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id INTEGER NOT NULL,
+                track_id INTEGER NOT NULL,
+                layer_type TEXT NOT NULL,
+                name TEXT NOT NULL,
+                payload_json TEXT NOT NULL DEFAULT '{}',
+                start_ms INTEGER NOT NULL DEFAULT 0,
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE,
+                FOREIGN KEY(track_id) REFERENCES studio_tracks(id) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS studio_keyframes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id INTEGER NOT NULL,
+                layer_id INTEGER NOT NULL,
+                property TEXT NOT NULL,
+                time_ms INTEGER NOT NULL,
+                value REAL NOT NULL,
+                interpolation TEXT NOT NULL DEFAULT 'LINEAR',
+                FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE,
+                FOREIGN KEY(layer_id) REFERENCES studio_layers(id) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS studio_effects (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id INTEGER NOT NULL,
+                layer_id INTEGER,
+                effect_type TEXT NOT NULL,
+                parameters_json TEXT NOT NULL DEFAULT '{}',
+                is_enabled INTEGER NOT NULL DEFAULT 1,
+                order_index INTEGER NOT NULL DEFAULT 0,
+                FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE,
+                FOREIGN KEY(layer_id) REFERENCES studio_layers(id) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_studio_tracks_project ON studio_tracks(project_id, track_index)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_studio_layers_track ON studio_layers(track_id, start_ms)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_studio_keyframes_layer ON studio_keyframes(layer_id, property, time_ms)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_studio_effects_project ON studio_effects(project_id, order_index)")
+    }
+
         db.execSQL(
             """
             CREATE TABLE IF NOT EXISTS $TABLE_CLIPS (
@@ -315,7 +376,7 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
 
     companion object {
         private const val DATABASE_NAME = "vfx_creator_studio.db"
-        private const val DATABASE_VERSION = 4
+        private const val DATABASE_VERSION = 5
         private const val TABLE_PROJECTS = "projects"
         private const val TABLE_CLIPS = "project_clips"
         private const val COLUMN_ID = "id"
