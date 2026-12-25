@@ -167,7 +167,8 @@ fun TextOverlayStudioPanel(database: ProjectDatabase, projectId: Long, playheadM
                                     text = ""
                                     refresh()
                                 } catch (error: Exception) {
-                                    status = "Could not save overlay: ${error.localizedMessage ?: "unknown error"}"
+                                    val reason = error.localizedMessage ?: "unknown error"
+                                    status = "Could not save overlay: $reason"
                                 }
                             }
                         }
