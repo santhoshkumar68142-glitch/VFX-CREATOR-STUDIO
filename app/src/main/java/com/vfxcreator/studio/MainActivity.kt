@@ -337,7 +337,7 @@ private fun EditorScreen(
     onSaveTrim: (Long, Long) -> Unit
 ) {
     val context = LocalContext.current
-    var selectedClipUri by remember(project.id) { mutableStateOf(project.mediaUri) }
+    var selectedClipUri by remember(project.id, project.mediaUri) { mutableStateOf(project.mediaUri) }
     var selectedClipStartMs by remember(project.id) { mutableStateOf(0L) }
     val videoUri = selectedClipUri?.let(Uri::parse)
     val player = remember(videoUri) {
@@ -537,7 +537,9 @@ private fun ClipTimelinePanel(
             clips.clear()
             clips.addAll(updated)
             if (selectedClipId == null || updated.none { it.id == selectedClipId }) {
-                selectedClipId = updated.firstOrNull()?.id
+                val firstClip = updated.firstOrNull()
+                selectedClipId = firstClip?.id
+                firstClip?.let(onSelectClip)
             }
         }
     }
