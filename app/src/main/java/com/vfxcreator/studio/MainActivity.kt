@@ -800,7 +800,6 @@ private fun WorkspaceCard(workspace: Workspace, selected: Boolean, onClick: () -
 }
 
 @OptIn(UnstableApi::class)
-@OptIn(UnstableApi::class)
 @Composable
 private fun TimelineExportPanel(database: ProjectDatabase, projectId: Long) {
     val context = LocalContext.current
