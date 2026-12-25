@@ -233,7 +233,7 @@ fun AudioTrackPanel(
             }
             Text(status, color = AudioPanelMuted, fontSize = 9.sp)
             Text(
-                "Track placement, clip gain and mute are saved. Active audio clips are mixed into full timeline MP4 export at their saved timeline positions. Live synchronized preview mixing is still pending.",
+                "Track placement, clip gain and mute are saved. Overlapping audio clips now play together and follow the video preview playhead; the same saved clips are included in full timeline MP4 export.",
                 color = AudioPanelMuted,
                 fontSize = 9.sp
             )
