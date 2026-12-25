@@ -46,7 +46,24 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
             db.execSQL("ALTER TABLE $TABLE_PROJECTS ADD COLUMN $COLUMN_TRIM_START_MS INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE $TABLE_PROJECTS ADD COLUMN $COLUMN_TRIM_END_MS INTEGER NOT NULL DEFAULT 0")
         }
-        if (oldVersion < 4) createClipsTable(db)
+        if (oldVersion < 4) {
+            createClipsTable(db)
+            db.execSQL(
+                """
+                INSERT INTO $TABLE_CLIPS (
+                    $CLIP_PROJECT_ID, $CLIP_MEDIA_URI, $CLIP_SOURCE_IN, $CLIP_SOURCE_OUT,
+                    $CLIP_TIMELINE_START, $CLIP_SPEED, $CLIP_VOLUME, $CLIP_TRACK_INDEX, $CLIP_CREATED_AT
+                )
+                SELECT $COLUMN_ID, $COLUMN_MEDIA_URI, 0, 0, 0, 1.0, 1.0, 0, $COLUMN_UPDATED_AT
+                FROM $TABLE_PROJECTS
+                WHERE $COLUMN_MEDIA_URI IS NOT NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM $TABLE_CLIPS
+                      WHERE $CLIP_PROJECT_ID = $TABLE_PROJECTS.$COLUMN_ID
+                  )
+                """.trimIndent()
+            )
+        }
     }
 
     private fun createClipsTable(db: SQLiteDatabase) {
