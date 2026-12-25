@@ -1,0 +1,45 @@
+package com.vfxcreator.studio.vfx
+
+import com.vfxcreator.studio.data.ChromaKeySettings
+import com.vfxcreator.studio.data.ColorGradeState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VfxMathTest {
+    @Test
+    fun disabledChromaKeyRetainsEveryPixel() {
+        assertEquals(1f, ChromaKeyMath.retainAlpha(0f, 1f, 0f, 0f, 1f, 0f, ChromaKeySettings()), 0f)
+    }
+
+    @Test
+    fun chromaKeyRemovesExactKeyColor() {
+        val settings = ChromaKeySettings(enabled = true, threshold = 0.1f, softness = 0.2f)
+        assertEquals(0f, ChromaKeyMath.retainAlpha(0f, 1f, 0f, 0f, 1f, 0f, settings), 0.0001f)
+    }
+
+    @Test
+    fun maskContainsItsCenter() {
+        assertTrue(MaskMath.contains(0.5f, 0.5f, MaskSettings()))
+    }
+
+    @Test
+    fun neutralColorGradePreservesInputWithinTolerance() {
+        val input = RgbColor(0.2f, 0.5f, 0.8f)
+        val output = ColorGradeMath.apply(input, ColorGradeState())
+        assertEquals(input.red, output.red, 0.0001f)
+        assertEquals(input.green, output.green, 0.0001f)
+        assertEquals(input.blue, output.blue, 0.0001f)
+    }
+
+    @Test
+    fun trackingSamplesInterpolateBetweenPoints() {
+        val data = TrackingData(listOf(
+            TrackingSample(0, 0f, 0f, 1f),
+            TrackingSample(100, 1f, 0.5f, 0.5f)
+        ))
+        val sample = TrackingInterpolator.sample(data, 50)!!
+        assertEquals(0.5f, sample.centerX, 0.0001f)
+        assertEquals(0.25f, sample.centerY, 0.0001f)
+    }
+}
