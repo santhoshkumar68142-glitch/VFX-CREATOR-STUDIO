@@ -14,6 +14,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
+import com.vfxcreator.studio.data.StudioEffect
+import com.vfxcreator.studio.engine.TimelineVisualEffects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
@@ -39,7 +42,7 @@ class TimelineExportManager(
     private var transformer: Transformer? = null
     private var outputFile: File? = null
 
-    fun start(clips: List<ProjectClip>) {
+    fun start(clips: List<ProjectClip>, effects: List<StudioEffect> = emptyList()) {
         if (transformer != null) {
             onError("A timeline export is already running.")
             return
@@ -50,6 +53,10 @@ class TimelineExportManager(
         }
 
         try {
+            val filter = effects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_FILTER_KEY }
+            val videoEffects = filter?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
+                ?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) }
+                ?: emptyList()
             val editedItems = clips.sortedBy { it.timelineStartMs }.map { clip ->
                 val sourceEnd = if (clip.sourceOutMs > clip.sourceInMs) {
                     clip.sourceOutMs
@@ -67,7 +74,9 @@ class TimelineExportManager(
                     .setUri(Uri.parse(clip.mediaUri))
                     .setClippingConfiguration(clipping)
                     .build()
-                EditedMediaItem.Builder(mediaItem).build()
+                EditedMediaItem.Builder(mediaItem)
+                    .setEffects(Effects(emptyList(), videoEffects))
+                    .build()
             }
 
             val sequence = EditedMediaItemSequence(editedItems)
