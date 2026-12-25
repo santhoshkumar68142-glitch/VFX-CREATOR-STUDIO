@@ -18,7 +18,6 @@ data class TimelineTransition(
     val durationMs: Long
 )
 
-@UnstableApi
 object TimelineVisualEffects {
     const val GLOBAL_FILTER_KEY = "global_filter"
 
@@ -77,6 +76,7 @@ object TimelineVisualEffects {
         return null
     }
 
+    @UnstableApi
     fun buildVideoEffects(preset: VideoFilterPreset, strength: Float): List<Effect> {
         val amount = normalizeStrength(strength)
         if (amount <= 0f || preset == VideoFilterPreset.NONE) return emptyList()
