@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.vfxcreator.studio.export.VideoExportManager
@@ -375,6 +376,25 @@ private fun EditorScreen(
     val timelineClips = remember(project.id) { mutableStateListOf<ProjectClip>() }
     var savedVisualEffects by remember(project.id) { mutableStateOf(emptyList<StudioEffect>()) }
 
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (isTimelineMode && player != null) {
+                    val activeClip = timelineClips.sortedBy { it.timelineStartMs }
+                        .getOrNull(player.currentMediaItemIndex)
+                    if (activeClip != null) {
+                        playbackSpeed = activeClip.speed.coerceIn(0.25f, 4f)
+                        previewVolume = activeClip.volume.coerceIn(0f, 1f)
+                        player.setPlaybackSpeed(playbackSpeed)
+                        player.volume = if (isMuted) 0f else previewVolume
+                    }
+                }
+            }
+        }
+        player?.addListener(listener)
+        onDispose { player?.removeListener(listener) }
+    }
+
     LaunchedEffect(project.id, player) {
         savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) }
         val savedFilter = savedVisualEffects.firstOrNull {
@@ -393,9 +413,13 @@ private fun EditorScreen(
             if (isTimelineMode && timelineClips.isNotEmpty()) {
                 val ordered = timelineClips.sortedBy { it.timelineStartMs }
                 val itemIndex = activePlayer.currentMediaItemIndex.coerceIn(0, ordered.lastIndex)
-                val offset = ordered.take(itemIndex).sumOf { (it.sourceOutMs - it.sourceInMs).coerceAtLeast(0L) }
-                val total = ordered.sumOf { (it.sourceOutMs - it.sourceInMs).coerceAtLeast(0L) }
-                playheadMs = offset + activePlayer.currentPosition.coerceAtLeast(0L)
+                val activeClip = ordered.getOrNull(itemIndex)
+                val offset = ordered.take(itemIndex).sumOf { it.timelineDurationMs }
+                val total = ordered.sumOf { it.timelineDurationMs }
+                val localTimelinePosition = activeClip?.let {
+                    (activePlayer.currentPosition.coerceAtLeast(0L) / it.speed.coerceIn(0.25f, 4f)).toLong()
+                } ?: 0L
+                playheadMs = offset + localTimelinePosition
                 durationMs = total
             } else {
                 playheadMs = activePlayer.currentPosition.coerceAtLeast(0L)
@@ -468,6 +492,11 @@ private fun EditorScreen(
                                     timelineClips.clear()
                                     timelineClips.addAll(playablePairs.map { it.first })
                                     isTimelineMode = true
+                                    val firstClip = playablePairs.first().first
+                                    playbackSpeed = firstClip.speed.coerceIn(0.25f, 4f)
+                                    previewVolume = firstClip.volume.coerceIn(0f, 1f)
+                                    player.setPlaybackSpeed(playbackSpeed)
+                                    player.volume = if (isMuted) 0f else previewVolume
                                     player.setMediaItems(playablePairs.map { it.second }, true)
                                     player.prepare()
                                     player.play()
@@ -601,6 +630,10 @@ private fun EditorScreen(
                         isTimelineMode = false
                         selectedClipUri = clip.mediaUri
                         selectedClipStartMs = clip.sourceInMs
+                        playbackSpeed = clip.speed.coerceIn(0.25f, 4f)
+                        previewVolume = clip.volume.coerceIn(0f, 1f)
+                        player?.setPlaybackSpeed(playbackSpeed)
+                        player?.volume = if (isMuted) 0f else previewVolume
                     }
                 )
                 TimelineExportPanel(database = database, projectId = project.id)
@@ -877,7 +910,8 @@ private fun ClipTimelinePanel(
                                         database.updateClipSettings(projectId, clip.id, clipSpeed, clipVolume)
                                     }
                                     refresh()
-                                    status = if (saved) "Clip speed and volume settings saved." else "Could not save clip settings."
+                                    if (saved) onSelectClip(clip.copy(speed = clipSpeed, volume = clipVolume))
+                                    status = if (saved) "Clip speed and volume settings saved and applied to preview." else "Could not save clip settings."
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
@@ -886,7 +920,7 @@ private fun ClipTimelinePanel(
                     }
                 }
             }
-            Text("Tap a clip to select it. Reorder updates its timeline position. Clip settings are saved for timeline rendering.", color = StudioMuted, fontSize = 10.sp)
+            Text("Saved speed and volume apply to selected-clip preview, full-timeline playback and MP4 export.", color = StudioMuted, fontSize = 10.sp)
             Text(status, color = StudioMuted, fontSize = 10.sp)
         }
     }
