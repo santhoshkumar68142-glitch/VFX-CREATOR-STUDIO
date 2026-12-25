@@ -337,18 +337,22 @@ private fun EditorScreen(
     onSaveTrim: (Long, Long) -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var selectedClipUri by remember(project.id, project.mediaUri) { mutableStateOf(project.mediaUri) }
     var selectedClipStartMs by remember(project.id) { mutableStateOf(0L) }
+    var timelinePlaybackStatus by remember(project.id) { mutableStateOf("Ready to play the full timeline.") }
     val videoUri = selectedClipUri?.let(Uri::parse)
     val player = remember(videoUri) {
         if (videoUri == null) null else ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(videoUri))
-            prepare()
             playWhenReady = false
         }
     }
-    LaunchedEffect(player, selectedClipStartMs) {
-        if (player != null && selectedClipStartMs > 0L) player.seekTo(selectedClipStartMs)
+    LaunchedEffect(player, videoUri, selectedClipStartMs) {
+        if (player != null && videoUri != null) {
+            player.setMediaItem(MediaItem.fromUri(videoUri), selectedClipStartMs.coerceAtLeast(0L))
+            player.prepare()
+            player.playWhenReady = false
+        }
     }
     DisposableEffect(player) {
         onDispose { player?.release() }
@@ -395,6 +399,46 @@ private fun EditorScreen(
                 }
             }
             if (player != null) {
+                OutlinedButton(
+                    onClick = {
+                        timelinePlaybackStatus = "Preparing timeline..."
+                        scope.launch {
+                            try {
+                                val clips = withContext(Dispatchers.IO) { database.getClips(project.id) }
+                                val mediaItems = withContext(Dispatchers.IO) {
+                                    clips.sortedBy { it.timelineStartMs }.mapNotNull { clip ->
+                                        val sourceEnd = if (clip.sourceOutMs > clip.sourceInMs) {
+                                            clip.sourceOutMs
+                                        } else {
+                                            readVideoDurationMs(context, Uri.parse(clip.mediaUri))
+                                        }
+                                        if (sourceEnd <= clip.sourceInMs) return@mapNotNull null
+                                        val clipping = MediaItem.ClippingConfiguration.Builder()
+                                            .setStartPositionMs(clip.sourceInMs)
+                                            .setEndPositionMs(sourceEnd)
+                                            .build()
+                                        MediaItem.Builder()
+                                            .setUri(Uri.parse(clip.mediaUri))
+                                            .setClippingConfiguration(clipping)
+                                            .build()
+                                    }
+                                }
+                                if (mediaItems.isEmpty()) {
+                                    timelinePlaybackStatus = "No playable clips found. Check imported video access."
+                                } else {
+                                    player.setMediaItems(mediaItems, true)
+                                    player.prepare()
+                                    player.play()
+                                    timelinePlaybackStatus = "Playing ${mediaItems.size} timeline clips in sequence."
+                                }
+                            } catch (error: Exception) {
+                                timelinePlaybackStatus = "Timeline playback failed: ${error.localizedMessage ?: "unknown error"}"
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("▶  PLAY FULL TIMELINE") }
+                Text(timelinePlaybackStatus, color = StudioMuted, fontSize = 11.sp)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(formatTimecode(playheadMs), color = Color(0xFFB9A5FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
