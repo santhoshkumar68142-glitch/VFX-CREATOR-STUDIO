@@ -70,8 +70,8 @@ class TimelineExportManager(
                 EditedMediaItem.Builder(mediaItem).build()
             }
 
-            val sequence = EditedMediaItemSequence(*editedItems.toTypedArray())
-            val composition = Composition.Builder(sequence).build()
+            val sequence = EditedMediaItemSequence(editedItems)
+            val composition = Composition.Builder(listOf(sequence)).build()
             val file = File(context.cacheDir, "vfx_timeline_${System.currentTimeMillis()}.mp4")
             outputFile = file
 
