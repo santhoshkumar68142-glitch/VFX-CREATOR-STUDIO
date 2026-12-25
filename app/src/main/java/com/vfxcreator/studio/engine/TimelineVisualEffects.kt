@@ -32,10 +32,10 @@ object TimelineVisualEffects {
     }
 
     fun encodeFilter(preset: VideoFilterPreset, strength: Float): String =
-        "\${preset.name}|\${normalizeStrength(strength)}"
+        "${preset.name}|${normalizeStrength(strength)}"
 
     fun encodeTransition(transition: TimelineTransition): String =
-        "\${transition.fromClipId}|\${transition.toClipId}|\${transition.type.name}|\${transition.durationMs.coerceIn(0L, 5000L)}"
+        "${transition.fromClipId}|${transition.toClipId}|${transition.type.name}|${transition.durationMs.coerceIn(0L, 5000L)}"
 
     fun parseTransition(effect: StudioEffect): TimelineTransition? {
         if (!effect.type.startsWith("transition_")) return null
@@ -48,7 +48,7 @@ object TimelineVisualEffects {
     }
 
     fun transitionKey(fromClipId: Long, toClipId: Long): String =
-        "transition_\${fromClipId}_\${toClipId}"
+        "transition_${fromClipId}_${toClipId}"
 
     fun blackOverlayAlpha(positionMs: Long, boundaryMs: Long, durationMs: Long): Float {
         if (durationMs <= 0L) return 0f
