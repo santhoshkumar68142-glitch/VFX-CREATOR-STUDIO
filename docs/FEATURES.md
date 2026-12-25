@@ -145,3 +145,12 @@ A feature is marked complete only after editor preview, saved-project reload and
 - The editor preview displays the active overlay over the video at the current playhead.
 - Overlay timing has unit tests for start/end boundaries and zero-duration behavior.
 - Limitation: overlay compositing is preview-only; the current MP4 export pipeline does not yet burn these layers into the rendered file.
+
+
+## Timeline transitions and video filters milestone
+
+- Project-level filter presets: grayscale, invert, cinematic contrast, brighten and darken.
+- Filter strength is persisted and applied through Media3 GPU video effects in preview and full-timeline MP4 export.
+- Adjacent clip transitions can be configured and saved with a duration on the timeline.
+- Fade-to-black transitions are rendered as a timed overlay during full-timeline preview. Cross-dissolve and wipe are saved as transition metadata but still require the multi-frame compositor before they can be rendered.
+- Full-timeline seek maps the global playhead to the correct playlist item and local item position.
