@@ -9,7 +9,11 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.GainProcessor
+import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -74,8 +78,28 @@ class TimelineExportManager(
                     .setUri(Uri.parse(clip.mediaUri))
                     .setClippingConfiguration(clipping)
                     .build()
+                val speed = clip.speed.coerceIn(0.25f, 4f)
+                val audioProcessors = mutableListOf<AudioProcessor>()
+                val clipVideoEffects = mutableListOf<androidx.media3.common.Effect>()
+                if (kotlin.math.abs(speed - 1f) > 0.0001f) {
+                    val speedProvider = object : SpeedProvider {
+                        override fun getSpeed(timeUs: Long): Float = speed
+                        override fun getNextSpeedChangeTimeUs(timeUs: Long): Long = C.TIME_UNSET
+                    }
+                    val speedEffects = Effects.createExperimentalSpeedChangingEffect(speedProvider)
+                    audioProcessors += speedEffects.first
+                    clipVideoEffects += speedEffects.second
+                }
+                val volume = clip.volume.coerceIn(0f, 1f)
+                if (volume < 0.9999f) {
+                    audioProcessors += GainProcessor(object : GainProcessor.GainProvider {
+                        override fun getGainFactorAtSamplePosition(samplePosition: Long, sampleRate: Int): Float = volume
+                        override fun isUnityUntil(samplePosition: Long, sampleRate: Int): Long = C.TIME_UNSET
+                    })
+                }
+                clipVideoEffects += videoEffects
                 EditedMediaItem.Builder(mediaItem)
-                    .setEffects(Effects(emptyList(), videoEffects))
+                    .setEffects(Effects(audioProcessors, clipVideoEffects))
                     .build()
             }
 
