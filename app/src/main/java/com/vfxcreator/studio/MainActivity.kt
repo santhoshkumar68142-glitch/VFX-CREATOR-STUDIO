@@ -313,6 +313,7 @@ private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVid
         onDispose { player?.release() }
     }
     var playbackSpeed by remember(player) { mutableStateOf(1f) }
+    var isMuted by remember(player) { mutableStateOf(false) }
     var playheadMs by remember(player) { mutableStateOf(0L) }
     var durationMs by remember(player) { mutableStateOf(0L) }
     LaunchedEffect(player) {
@@ -366,6 +367,17 @@ private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVid
                         valueRange = 0f..(durationMs.coerceAtLeast(1L).toFloat()),
                         enabled = durationMs > 0L
                     )
+                    OutlinedButton(
+                        onClick = {
+                            isMuted = !isMuted
+                            player.volume = if (isMuted) 0f else 1f
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (isMuted) Color(0xFF4A2028) else Color.Transparent,
+                            contentColor = if (isMuted) Color(0xFFFCA5A5) else StudioText
+                        )
+                    ) { Text(if (isMuted) "UNMUTE VIDEO" else "MUTE VIDEO") }
                     Text("PLAYBACK SPEED", color = StudioMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(0.5f, 0.75f, 1f, 1.5f, 2f).forEach { speed ->
