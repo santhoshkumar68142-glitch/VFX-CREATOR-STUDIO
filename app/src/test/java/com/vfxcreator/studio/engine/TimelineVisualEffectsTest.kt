@@ -9,8 +9,8 @@ import org.junit.Test
 
 class TimelineVisualEffectsTest {
     @Test fun filterStrengthIsClamped() {
-        assertEquals(0f, TimelineVisualEffects.normalizeStrength(-2f))
-        assertEquals(1f, TimelineVisualEffects.normalizeStrength(2f))
+        assertEquals(0f, TimelineVisualEffects.normalizeStrength(-2f), 0.0001f)
+        assertEquals(1f, TimelineVisualEffects.normalizeStrength(2f), 0.0001f)
     }
 
     @Test fun transitionPayloadRoundTrips() {
@@ -20,9 +20,9 @@ class TimelineVisualEffectsTest {
     }
 
     @Test fun fadeBlackReachesFullBlackAtCutAndZeroOutside() {
-        assertEquals(0f, TimelineVisualEffects.blackOverlayAlpha(400L, 1000L, 600L))
-        assertEquals(1f, TimelineVisualEffects.blackOverlayAlpha(1000L, 1000L, 600L))
-        assertEquals(0f, TimelineVisualEffects.blackOverlayAlpha(1600L, 1000L, 600L))
+        assertEquals(0f, TimelineVisualEffects.blackOverlayAlpha(400L, 1000L, 600L), 0.0001f)
+        assertEquals(1f, TimelineVisualEffects.blackOverlayAlpha(1000L, 1000L, 600L), 0.0001f)
+        assertEquals(0f, TimelineVisualEffects.blackOverlayAlpha(1600L, 1000L, 600L), 0.0001f)
     }
 
     @Test fun seekMapsGlobalTimeToPlaylistItemAndLocalTime() {
