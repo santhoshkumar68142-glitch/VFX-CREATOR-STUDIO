@@ -133,7 +133,37 @@ fun AudioTrackPanel(
                         Text("Source ${audioTime(clip.sourceInMs)}–${audioTime(clip.sourceOutMs)} • Duration ${audioTime(clip.sourceDurationMs)}", color = AudioPanelMuted, fontSize = 9.sp)
                         var position by remember(clip.id, clip.timelineStartMs) { mutableStateOf(clip.timelineStartMs.toFloat()) }
                         var volume by remember(clip.id, clip.volume) { mutableStateOf(clip.volume) }
+                        var sourceIn by remember(clip.id, clip.sourceInMs) { mutableStateOf(clip.sourceInMs.toFloat()) }
+                        var sourceOut by remember(clip.id, clip.sourceOutMs) { mutableStateOf(clip.sourceOutMs.toFloat()) }
+                        val sourceMaximum = clip.sourceOutMs.coerceAtLeast(1L).toFloat()
                         Text("Timeline position: ${audioTime(position.toLong())}", color = AudioPanelMuted, fontSize = 10.sp)
+                        Text("Trim IN: ${audioTime(sourceIn.toLong())}", color = AudioPanelMuted, fontSize = 10.sp)
+                        Slider(
+                            value = sourceIn.coerceIn(0f, (sourceOut - 1f).coerceAtLeast(0f)),
+                            onValueChange = { sourceIn = it.coerceAtMost((sourceOut - 1f).coerceAtLeast(0f)) },
+                            valueRange = 0f..(sourceMaximum - 1f).coerceAtLeast(0f)
+                        )
+                        Text("Trim OUT: ${audioTime(sourceOut.toLong())}", color = AudioPanelMuted, fontSize = 10.sp)
+                        Slider(
+                            value = sourceOut.coerceIn((sourceIn + 1f).coerceAtMost(sourceMaximum), sourceMaximum),
+                            onValueChange = { sourceOut = it.coerceAtLeast(sourceIn + 1f).coerceAtMost(sourceMaximum) },
+                            valueRange = (sourceIn + 1f).coerceAtMost(sourceMaximum)..sourceMaximum
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        database.updateAudioClip(
+                                            projectId, clip.id, position.toLong(),
+                                            sourceIn.toLong(), sourceOut.toLong(), volume, clip.muted
+                                        )
+                                    }
+                                    refresh()
+                                    status = "Audio source trim saved."
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Save Trim IN / OUT", fontSize = 10.sp) }
                         Slider(
                             value = position.coerceIn(0f, 600000f),
                             onValueChange = { position = it },
