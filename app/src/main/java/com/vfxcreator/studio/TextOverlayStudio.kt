@@ -130,7 +130,7 @@ fun TextOverlayStudioPanel(database: ProjectDatabase, projectId: Long, playheadM
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Font size", color = OverlayMuted, fontSize = 10.sp)
-                Text("\${fontSize.toInt()} sp", color = OverlayText, fontSize = 10.sp)
+                Text("${fontSize.toInt()} sp", color = OverlayText, fontSize = 10.sp)
             }
             Slider(value = fontSize, onValueChange = { fontSize = it }, valueRange = 12f..80f)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -167,7 +167,7 @@ fun TextOverlayStudioPanel(database: ProjectDatabase, projectId: Long, playheadM
                                     text = ""
                                     refresh()
                                 } catch (error: Exception) {
-                                    status = "Could not save overlay: \${error.localizedMessage ?: "unknown error"}"
+                                    status = "Could not save overlay: ${error.localizedMessage ?: "unknown error"}"
                                 }
                             }
                         }
@@ -197,7 +197,7 @@ fun TextOverlayStudioPanel(database: ProjectDatabase, projectId: Long, playheadM
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(layer.name, color = OverlayText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            Text("\${layer.type.name} • \${layer.startMs}ms → \${layer.startMs + layer.durationMs}ms", color = OverlayMuted, fontSize = 9.sp)
+                            Text("${layer.type.name} • ${layer.startMs}ms → ${layer.startMs + layer.durationMs}ms", color = OverlayMuted, fontSize = 9.sp)
                         }
                         Text("×", color = Color(0xFFFCA5A5), fontSize = 18.sp, modifier = Modifier.clickable {
                             scope.launch {
