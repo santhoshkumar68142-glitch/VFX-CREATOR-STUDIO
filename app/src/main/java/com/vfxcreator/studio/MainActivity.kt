@@ -3,6 +3,7 @@ package com.vfxcreator.studio
 import android.net.Uri
 import android.media.MediaMetadataRetriever
 import android.os.Bundle
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -170,6 +171,47 @@ private fun VfxCreatorHome(database: ProjectDatabase) {
         }
     }
 
+    val audioPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        val project = activeProject
+        if (uri != null && project != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {
+                // Some document providers issue a temporary grant only.
+            }
+            scope.launch {
+                try {
+                    val duration = withContext(Dispatchers.IO) { readVideoDurationMs(context, uri) }
+                    val displayName = withContext(Dispatchers.IO) {
+                        var name = "Audio clip"
+                        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                            if (cursor.moveToFirst()) {
+                                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                                if (index >= 0) name = cursor.getString(index) ?: name
+                            }
+                        }
+                        name
+                    }
+                    withContext(Dispatchers.IO) {
+                        database.ensureDefaultTracks(project.id)
+                        var audioTrack = database.getTracks(project.id).firstOrNull { it.type == TrackType.AUDIO }
+                        if (audioTrack == null) {
+                            database.createTrack(project.id, "Audio 1", TrackType.AUDIO)
+                            audioTrack = database.getTracks(project.id).firstOrNull { it.type == TrackType.AUDIO }
+                        }
+                        val targetTrack = audioTrack ?: throw IllegalStateException("Could not create an audio track.")
+                        database.appendAudioClip(project.id, targetTrack.id, uri.toString(), displayName, duration)
+                    }
+                    message = "Audio added to the project timeline."
+                } catch (error: Exception) {
+                    message = "Could not import audio: ${error.localizedMessage ?: "unknown error"}"
+                }
+            }
+        }
+    }
+
     val workspaces = listOf(
         Workspace("Video Editor", "Import and preview video clips", "IN DEVELOPMENT"),
         Workspace("Advanced VFX", "Masks, chroma key and compositing", "PLANNED"),
@@ -264,6 +306,9 @@ private fun VfxCreatorHome(database: ProjectDatabase) {
             onAddVideo = {
                 additionalVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
             },
+            onImportAudio = {
+                audioPicker.launch(arrayOf("audio/*"))
+            },
             onSaveTrim = { startMs, endMs ->
                 scope.launch {
                     try {
@@ -343,6 +388,7 @@ private fun EditorScreen(
     onBack: () -> Unit,
     onImportVideo: () -> Unit,
     onAddVideo: () -> Unit,
+    onImportAudio: () -> Unit,
     onSaveTrim: (Long, Long) -> Unit
 ) {
     val context = LocalContext.current
@@ -612,6 +658,7 @@ private fun EditorScreen(
             }
             Text("TIMELINE", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             TrackManagerPanel(database = database, projectId = project.id)
+            AudioTrackPanel(database = database, projectId = project.id, onImportAudio = onImportAudio)
             TextOverlayStudioPanel(database = database, projectId = project.id, playheadMs = playheadMs, defaultDurationMs = durationMs.takeIf { it > 0L } ?: 3000L)
             TimelineVisualEffectsPanel(
                 database = database,
