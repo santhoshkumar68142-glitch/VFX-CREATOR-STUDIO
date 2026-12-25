@@ -378,6 +378,28 @@ private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVid
                             contentColor = if (isMuted) Color(0xFFFCA5A5) else StudioText
                         )
                     ) { Text(if (isMuted) "UNMUTE VIDEO" else "MUTE VIDEO") }
+                    Text("FRAME STEP", color = StudioMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                val target = (player.currentPosition - 33L).coerceAtLeast(0L)
+                                player.pause()
+                                player.seekTo(target)
+                                playheadMs = target
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("‹  Previous Frame") }
+                        OutlinedButton(
+                            onClick = {
+                                val maxPosition = durationMs.takeIf { it > 0L } ?: Long.MAX_VALUE
+                                val target = (player.currentPosition + 33L).coerceAtMost(maxPosition)
+                                player.pause()
+                                player.seekTo(target)
+                                playheadMs = target
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Next Frame  ›") }
+                    }
                     Text("PLAYBACK SPEED", color = StudioMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(0.5f, 0.75f, 1f, 1.5f, 2f).forEach { speed ->
