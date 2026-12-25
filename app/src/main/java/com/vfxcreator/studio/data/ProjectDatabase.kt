@@ -147,25 +147,6 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_studio_effects_project ON studio_effects(project_id, order_index)")
     }
 
-        db.execSQL(
-            """
-            CREATE TABLE IF NOT EXISTS $TABLE_CLIPS (
-                $CLIP_ID INTEGER PRIMARY KEY AUTOINCREMENT,
-                $CLIP_PROJECT_ID INTEGER NOT NULL,
-                $CLIP_MEDIA_URI TEXT NOT NULL,
-                $CLIP_SOURCE_IN INTEGER NOT NULL DEFAULT 0,
-                $CLIP_SOURCE_OUT INTEGER NOT NULL DEFAULT 0,
-                $CLIP_TIMELINE_START INTEGER NOT NULL DEFAULT 0,
-                $CLIP_SPEED REAL NOT NULL DEFAULT 1.0,
-                $CLIP_VOLUME REAL NOT NULL DEFAULT 1.0,
-                $CLIP_TRACK_INDEX INTEGER NOT NULL DEFAULT 0,
-                $CLIP_CREATED_AT INTEGER NOT NULL,
-                FOREIGN KEY($CLIP_PROJECT_ID) REFERENCES $TABLE_PROJECTS($COLUMN_ID) ON DELETE CASCADE
-            )
-            """.trimIndent()
-        )
-        db.execSQL("CREATE INDEX IF NOT EXISTS idx_clips_project ON $TABLE_CLIPS($CLIP_PROJECT_ID, $CLIP_TIMELINE_START)")
-    }
 
     fun getProjects(): List<StudioProject> {
         val projects = mutableListOf<StudioProject>()
