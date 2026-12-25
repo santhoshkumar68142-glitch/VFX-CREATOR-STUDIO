@@ -314,6 +314,7 @@ private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVid
     }
     var playbackSpeed by remember(player) { mutableStateOf(1f) }
     var isMuted by remember(player) { mutableStateOf(false) }
+    var previewVolume by remember(player) { mutableStateOf(1f) }
     var playheadMs by remember(player) { mutableStateOf(0L) }
     var durationMs by remember(player) { mutableStateOf(0L) }
     LaunchedEffect(player) {
@@ -370,7 +371,7 @@ private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVid
                     OutlinedButton(
                         onClick = {
                             isMuted = !isMuted
-                            player.volume = if (isMuted) 0f else 1f
+                            player.volume = if (isMuted) 0f else previewVolume
                         },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.outlinedButtonColors(
@@ -378,6 +379,18 @@ private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVid
                             contentColor = if (isMuted) Color(0xFFFCA5A5) else StudioText
                         )
                     ) { Text(if (isMuted) "UNMUTE VIDEO" else "MUTE VIDEO") }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("PREVIEW VOLUME", color = StudioMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text("${(previewVolume * 100).toInt()}%", color = Color(0xFFB9A5FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Slider(
+                        value = previewVolume,
+                        onValueChange = { value ->
+                            previewVolume = value.coerceIn(0f, 1f)
+                            if (!isMuted) player.volume = previewVolume
+                        },
+                        valueRange = 0f..1f
+                    )
                     Text("FRAME STEP", color = StudioMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
