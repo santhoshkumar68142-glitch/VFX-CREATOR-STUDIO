@@ -60,6 +60,7 @@ import com.vfxcreator.studio.export.VideoExportManager
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.delay
 import com.vfxcreator.studio.data.ProjectDatabase
+import com.vfxcreator.studio.data.ProjectClip
 import com.vfxcreator.studio.data.StudioProject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -223,6 +224,7 @@ private fun VfxCreatorHome(database: ProjectDatabase) {
     if (openedProject != null) {
         EditorScreen(
             project = openedProject,
+            database = database,
             onBack = { activeProject = null },
             onImportVideo = {
                 videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
@@ -299,7 +301,13 @@ private fun VfxCreatorHome(database: ProjectDatabase) {
 }
 
 @Composable
-private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVideo: () -> Unit, onSaveTrim: (Long, Long) -> Unit) {
+private fun EditorScreen(
+    project: StudioProject,
+    database: ProjectDatabase,
+    onBack: () -> Unit,
+    onImportVideo: () -> Unit,
+    onSaveTrim: (Long, Long) -> Unit
+) {
     val context = LocalContext.current
     val videoUri = project.mediaUri?.let(Uri::parse)
     val player = remember(videoUri) {
@@ -443,6 +451,13 @@ private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVid
             ) { Text(if (videoUri == null) "＋  Import Video" else "＋  Replace Video") }
             Text("TIMELINE", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             if (videoUri != null) {
+                ClipTimelinePanel(
+                    database = database,
+                    projectId = project.id,
+                    player = player,
+                    playheadMs = playheadMs,
+                    durationMs = durationMs
+                )
                 ClipTrimPanel(
                     videoUri = videoUri,
                     player = player,
@@ -458,6 +473,73 @@ private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVid
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ClipTimelinePanel(
+    database: ProjectDatabase,
+    projectId: Long,
+    player: ExoPlayer?,
+    playheadMs: Long,
+    durationMs: Long
+) {
+    val scope = rememberCoroutineScope()
+    val clips = remember(projectId) { mutableStateListOf<ProjectClip>() }
+    var status by remember(projectId) { mutableStateOf("Select a position in the preview, then split the clip.") }
+
+    fun refresh() {
+        scope.launch {
+            val updated = withContext(Dispatchers.IO) { database.getClips(projectId) }
+            clips.clear()
+            clips.addAll(updated)
+        }
+    }
+
+    LaunchedEffect(projectId) { refresh() }
+
+    Surface(color = Color(0xFF111827), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("CLIP TIMELINE", color = StudioText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("${clips.size} clip(s)", color = Color(0xFFB9A5FF), fontSize = 11.sp)
+            }
+            if (clips.isEmpty()) {
+                Text("Timeline clip is being prepared.", color = StudioMuted, fontSize = 11.sp)
+            } else {
+                clips.forEachIndexed { index, clip ->
+                    Column(Modifier.fillMaxWidth().background(Color(0xFF292044), RoundedCornerShape(8.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("VIDEO ${index + 1}  •  TRACK ${clip.trackIndex + 1}", color = StudioText, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text(
+                            "Source ${formatTimecode(clip.sourceInMs)} – ${if (clip.sourceOutMs > 0L) formatTimecode(clip.sourceOutMs) else "Full media"}  •  Timeline ${formatTimecode(clip.timelineStartMs)}",
+                            color = StudioMuted,
+                            fontSize = 10.sp
+                        )
+                    }
+                }
+            }
+            Button(
+                onClick = {
+                    val currentPlayer = player
+                    val clip = clips.firstOrNull { playheadMs > it.sourceInMs && (it.sourceOutMs <= 0L || playheadMs < it.sourceOutMs) }
+                    if (currentPlayer == null || clip == null || durationMs <= 0L) {
+                        status = "Move the playhead inside a clip before splitting."
+                    } else {
+                        scope.launch {
+                            val split = withContext(Dispatchers.IO) {
+                                database.splitClip(projectId, clip.id, playheadMs, durationMs)
+                            }
+                            refresh()
+                            status = if (split) "Clip split at ${formatTimecode(playheadMs)}." else "Split point must be inside the clip."
+                        }
+                    }
+                },
+                enabled = player != null && clips.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = StudioAccent)
+            ) { Text("SPLIT CLIP AT PLAYHEAD") }
+            Text(status, color = StudioMuted, fontSize = 10.sp)
         }
     }
 }
