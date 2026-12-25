@@ -29,10 +29,13 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
                 $COLUMN_NAME TEXT NOT NULL,
                 $COLUMN_CREATED_AT INTEGER NOT NULL,
                 $COLUMN_UPDATED_AT INTEGER NOT NULL,
-                $COLUMN_MEDIA_URI TEXT
+                $COLUMN_MEDIA_URI TEXT,
+                $COLUMN_TRIM_START_MS INTEGER NOT NULL DEFAULT 0,
+                $COLUMN_TRIM_END_MS INTEGER NOT NULL DEFAULT 0
             )
             """.trimIndent()
         )
+        createClipsTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -43,6 +46,28 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
             db.execSQL("ALTER TABLE $TABLE_PROJECTS ADD COLUMN $COLUMN_TRIM_START_MS INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE $TABLE_PROJECTS ADD COLUMN $COLUMN_TRIM_END_MS INTEGER NOT NULL DEFAULT 0")
         }
+        if (oldVersion < 4) createClipsTable(db)
+    }
+
+    private fun createClipsTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS $TABLE_CLIPS (
+                $CLIP_ID INTEGER PRIMARY KEY AUTOINCREMENT,
+                $CLIP_PROJECT_ID INTEGER NOT NULL,
+                $CLIP_MEDIA_URI TEXT NOT NULL,
+                $CLIP_SOURCE_IN INTEGER NOT NULL DEFAULT 0,
+                $CLIP_SOURCE_OUT INTEGER NOT NULL DEFAULT 0,
+                $CLIP_TIMELINE_START INTEGER NOT NULL DEFAULT 0,
+                $CLIP_SPEED REAL NOT NULL DEFAULT 1.0,
+                $CLIP_VOLUME REAL NOT NULL DEFAULT 1.0,
+                $CLIP_TRACK_INDEX INTEGER NOT NULL DEFAULT 0,
+                $CLIP_CREATED_AT INTEGER NOT NULL,
+                FOREIGN KEY($CLIP_PROJECT_ID) REFERENCES $TABLE_PROJECTS($COLUMN_ID) ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_clips_project ON $TABLE_CLIPS($CLIP_PROJECT_ID, $CLIP_TIMELINE_START)")
     }
 
     fun getProjects(): List<StudioProject> {
@@ -67,6 +92,33 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         return projects
     }
 
+    fun getClips(projectId: Long): List<ProjectClip> {
+        val clips = mutableListOf<ProjectClip>()
+        readableDatabase.query(
+            TABLE_CLIPS,
+            arrayOf(CLIP_ID, CLIP_PROJECT_ID, CLIP_MEDIA_URI, CLIP_SOURCE_IN, CLIP_SOURCE_OUT,
+                CLIP_TIMELINE_START, CLIP_SPEED, CLIP_VOLUME, CLIP_TRACK_INDEX, CLIP_CREATED_AT),
+            "$CLIP_PROJECT_ID = ?", arrayOf(projectId.toString()), null, null,
+            "$CLIP_TIMELINE_START ASC, $CLIP_ID ASC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                clips += ProjectClip(
+                    id = cursor.getLong(0),
+                    projectId = cursor.getLong(1),
+                    mediaUri = cursor.getString(2),
+                    sourceInMs = cursor.getLong(3),
+                    sourceOutMs = cursor.getLong(4),
+                    timelineStartMs = cursor.getLong(5),
+                    speed = cursor.getFloat(6),
+                    volume = cursor.getFloat(7),
+                    trackIndex = cursor.getInt(8),
+                    createdAt = cursor.getLong(9)
+                )
+            }
+        }
+        return clips
+    }
+
     fun createProject(name: String): Long {
         val now = System.currentTimeMillis()
         val values = ContentValues().apply {
@@ -78,11 +130,66 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
     }
 
     fun updateProjectMedia(projectId: Long, mediaUri: String) {
-        val values = ContentValues().apply {
-            put(COLUMN_MEDIA_URI, mediaUri)
-            put(COLUMN_UPDATED_AT, System.currentTimeMillis())
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val values = ContentValues().apply {
+                put(COLUMN_MEDIA_URI, mediaUri)
+                put(COLUMN_UPDATED_AT, System.currentTimeMillis())
+            }
+            db.update(TABLE_PROJECTS, values, "$COLUMN_ID = ?", arrayOf(projectId.toString()))
+            db.delete(TABLE_CLIPS, "$CLIP_PROJECT_ID = ?", arrayOf(projectId.toString()))
+            val clip = ContentValues().apply {
+                put(CLIP_PROJECT_ID, projectId)
+                put(CLIP_MEDIA_URI, mediaUri)
+                put(CLIP_SOURCE_IN, 0L)
+                put(CLIP_SOURCE_OUT, 0L)
+                put(CLIP_TIMELINE_START, 0L)
+                put(CLIP_SPEED, 1f)
+                put(CLIP_VOLUME, 1f)
+                put(CLIP_TRACK_INDEX, 0)
+                put(CLIP_CREATED_AT, System.currentTimeMillis())
+            }
+            db.insertOrThrow(TABLE_CLIPS, null, clip)
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
         }
-        writableDatabase.update(TABLE_PROJECTS, values, "$COLUMN_ID = ?", arrayOf(projectId.toString()))
+    }
+
+    fun splitClip(projectId: Long, clipId: Long, splitAtMs: Long, sourceDurationMs: Long): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val clip = getClips(projectId).firstOrNull { it.id == clipId } ?: return false
+            val effectiveOut = if (clip.sourceOutMs > clip.sourceInMs) clip.sourceOutMs else sourceDurationMs
+            if (splitAtMs <= clip.sourceInMs || splitAtMs >= effectiveOut) return false
+
+            val rightTimelineStart = clip.timelineStartMs +
+                ((splitAtMs - clip.sourceInMs) / clip.speed.coerceAtLeast(0.01f)).toLong()
+
+            val leftValues = ContentValues().apply {
+                put(CLIP_SOURCE_OUT, splitAtMs)
+            }
+            db.update(TABLE_CLIPS, leftValues, "$CLIP_ID = ?", arrayOf(clipId.toString()))
+
+            val rightValues = ContentValues().apply {
+                put(CLIP_PROJECT_ID, projectId)
+                put(CLIP_MEDIA_URI, clip.mediaUri)
+                put(CLIP_SOURCE_IN, splitAtMs)
+                put(CLIP_SOURCE_OUT, effectiveOut)
+                put(CLIP_TIMELINE_START, rightTimelineStart)
+                put(CLIP_SPEED, clip.speed)
+                put(CLIP_VOLUME, clip.volume)
+                put(CLIP_TRACK_INDEX, clip.trackIndex)
+                put(CLIP_CREATED_AT, System.currentTimeMillis())
+            }
+            db.insertOrThrow(TABLE_CLIPS, null, rightValues)
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
     }
 
     fun updateProjectTrim(projectId: Long, startMs: Long, endMs: Long) {
@@ -94,13 +201,24 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         writableDatabase.update(TABLE_PROJECTS, values, "$COLUMN_ID = ?", arrayOf(projectId.toString()))
     }
 
-    fun deleteProject(projectId: Long): Boolean =
-        writableDatabase.delete(TABLE_PROJECTS, "$COLUMN_ID = ?", arrayOf(projectId.toString())) > 0
+    fun deleteProject(projectId: Long): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        return try {
+            db.delete(TABLE_CLIPS, "$CLIP_PROJECT_ID = ?", arrayOf(projectId.toString()))
+            val deleted = db.delete(TABLE_PROJECTS, "$COLUMN_ID = ?", arrayOf(projectId.toString())) > 0
+            db.setTransactionSuccessful()
+            deleted
+        } finally {
+            db.endTransaction()
+        }
+    }
 
     companion object {
         private const val DATABASE_NAME = "vfx_creator_studio.db"
-        private const val DATABASE_VERSION = 3
+        private const val DATABASE_VERSION = 4
         private const val TABLE_PROJECTS = "projects"
+        private const val TABLE_CLIPS = "project_clips"
         private const val COLUMN_ID = "id"
         private const val COLUMN_NAME = "name"
         private const val COLUMN_CREATED_AT = "created_at"
@@ -108,5 +226,15 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         private const val COLUMN_MEDIA_URI = "media_uri"
         private const val COLUMN_TRIM_START_MS = "trim_start_ms"
         private const val COLUMN_TRIM_END_MS = "trim_end_ms"
+        private const val CLIP_ID = "id"
+        private const val CLIP_PROJECT_ID = "project_id"
+        private const val CLIP_MEDIA_URI = "media_uri"
+        private const val CLIP_SOURCE_IN = "source_in_ms"
+        private const val CLIP_SOURCE_OUT = "source_out_ms"
+        private const val CLIP_TIMELINE_START = "timeline_start_ms"
+        private const val CLIP_SPEED = "speed"
+        private const val CLIP_VOLUME = "volume"
+        private const val CLIP_TRACK_INDEX = "track_index"
+        private const val CLIP_CREATED_AT = "created_at"
     }
 }
