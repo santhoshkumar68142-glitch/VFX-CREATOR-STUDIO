@@ -136,3 +136,12 @@ Not yet end-to-end complete:
 - Real-device testing remains required.
 
 A feature is marked complete only after editor preview, saved-project reload and final export all agree, and tests pass on supported Android hardware.
+
+
+## Text and sticker overlay milestone
+
+- Text and emoji sticker layers can be created, edited, and deleted per project.
+- Overlay content, color, font size, start time, and duration are stored in the project database.
+- The editor preview displays the active overlay over the video at the current playhead.
+- Overlay timing has unit tests for start/end boundaries and zero-duration behavior.
+- Limitation: overlay compositing is preview-only; the current MP4 export pipeline does not yet burn these layers into the rendered file.
