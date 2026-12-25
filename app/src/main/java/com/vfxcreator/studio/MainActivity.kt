@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -312,6 +313,16 @@ private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVid
         onDispose { player?.release() }
     }
     var playbackSpeed by remember(player) { mutableStateOf(1f) }
+    var playheadMs by remember(player) { mutableStateOf(0L) }
+    var durationMs by remember(player) { mutableStateOf(0L) }
+    LaunchedEffect(player) {
+        while (player != null) {
+            val activePlayer = player ?: break
+            playheadMs = activePlayer.currentPosition.coerceAtLeast(0L)
+            durationMs = activePlayer.duration.takeIf { it > 0L } ?: 0L
+            delay(200)
+        }
+    }
 
     Scaffold(containerColor = StudioBackground) { padding ->
         Column(
@@ -342,6 +353,19 @@ private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVid
             }
             if (player != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(formatTimecode(playheadMs), color = Color(0xFFB9A5FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(formatTimecode(durationMs), color = StudioMuted, fontSize = 11.sp)
+                    }
+                    Slider(
+                        value = if (durationMs > 0L) playheadMs.coerceIn(0L, durationMs).toFloat() else 0f,
+                        onValueChange = { value ->
+                            playheadMs = value.toLong()
+                            player.seekTo(playheadMs)
+                        },
+                        valueRange = 0f..(durationMs.coerceAtLeast(1L).toFloat()),
+                        enabled = durationMs > 0L
+                    )
                     Text("PLAYBACK SPEED", color = StudioMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(0.5f, 0.75f, 1f, 1.5f, 2f).forEach { speed ->
