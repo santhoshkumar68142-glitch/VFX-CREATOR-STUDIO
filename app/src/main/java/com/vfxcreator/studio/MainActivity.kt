@@ -334,6 +334,7 @@ private fun VfxCreatorHome(database: ProjectDatabase) {
     }
 }
 
+@OptIn(UnstableApi::class)
 @Composable
 private fun EditorScreen(
     project: StudioProject,
@@ -416,7 +417,7 @@ private fun EditorScreen(
                         modifier = Modifier.fillMaxSize()
                     )
                     TextOverlayPreview(database = database, projectId = project.id, playheadMs = playheadMs)
-                    TransitionPreviewOverlay(effects = savedVisualEffects, clips = timelineClips, playheadMs = playheadMs)
+                    TransitionPreviewOverlay(effects = savedVisualEffects, clips = timelineClips, playheadMs = playheadMs, enabled = isTimelineMode)
                 }
             } else {
                 Box(
