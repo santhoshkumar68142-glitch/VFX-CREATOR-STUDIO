@@ -384,6 +384,36 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         return result
     }
 
+    fun upsertProjectEffect(projectId: Long, effectType: String, parametersJson: String, order: Int = 0): Long {
+        require(effectType.isNotBlank())
+        val db = writableDatabase
+        val existingId = db.rawQuery(
+            "SELECT id FROM studio_effects WHERE project_id = ? AND effect_type = ? AND layer_id IS NULL LIMIT 1",
+            arrayOf(projectId.toString(), effectType)
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+        val values = ContentValues().apply {
+            put("project_id", projectId)
+            putNull("layer_id")
+            put("effect_type", effectType)
+            put("parameters_json", parametersJson)
+            put("is_enabled", 1)
+            put("order_index", order.coerceAtLeast(0))
+        }
+        return if (existingId != null) {
+            db.update("studio_effects", values, "id = ?", arrayOf(existingId.toString()))
+            existingId
+        } else {
+            db.insertOrThrow("studio_effects", null, values)
+        }
+    }
+
+    fun deleteProjectEffect(projectId: Long, effectId: Long): Boolean =
+        writableDatabase.delete(
+            "studio_effects",
+            "id = ? AND project_id = ?",
+            arrayOf(effectId.toString(), projectId.toString())
+        ) > 0
+
     fun createProject(name: String): Long {
         val now = System.currentTimeMillis()
         val values = ContentValues().apply {
