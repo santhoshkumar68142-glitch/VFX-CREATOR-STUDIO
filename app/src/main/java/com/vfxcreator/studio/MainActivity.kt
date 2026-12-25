@@ -55,6 +55,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.vfxcreator.studio.export.VideoExportManager
+import androidx.media3.common.util.UnstableApi
+import kotlinx.coroutines.delay
 import com.vfxcreator.studio.data.ProjectDatabase
 import com.vfxcreator.studio.data.StudioProject
 import kotlinx.coroutines.Dispatchers
@@ -345,6 +348,7 @@ private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVid
             Text("TIMELINE", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             if (videoUri != null) {
                 ClipTrimPanel(
+                    videoUri = videoUri,
                     player = player,
                     initialStartMs = project.trimStartMs,
                     initialEndMs = project.trimEndMs,
@@ -420,7 +424,10 @@ private fun WorkspaceCard(workspace: Workspace, selected: Boolean, onClick: () -
 }
 
 @Composable
+@OptIn(UnstableApi::class)
+@Composable
 private fun ClipTrimPanel(
+    videoUri: Uri,
     player: ExoPlayer?,
     initialStartMs: Long,
     initialEndMs: Long,
@@ -429,6 +436,30 @@ private fun ClipTrimPanel(
     var startMs by remember(initialStartMs) { mutableStateOf(initialStartMs) }
     var endMs by remember(initialEndMs) { mutableStateOf(initialEndMs) }
     var status by remember { mutableStateOf("Move the playhead in the preview, then set the in/out points.") }
+    var exportProgress by remember { mutableStateOf(0) }
+    var isExporting by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val exporter = remember(context) {
+        VideoExportManager(
+            context = context,
+            onProgress = { exportProgress = it },
+            onCompleted = {
+                isExporting = false
+                status = "Export complete. MP4 saved to Movies/VFX Creator Studio."
+            },
+            onError = {
+                isExporting = false
+                status = "Export failed: $it"
+            }
+        )
+    }
+    DisposableEffect(exporter) { onDispose { exporter.close() } }
+    LaunchedEffect(isExporting) {
+        while (isExporting) {
+            exporter.updateProgress()
+            delay(500)
+        }
+    }
     Surface(color = StudioSurface, shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("VIDEO CLIP  •  TRIM", color = StudioText, fontWeight = FontWeight.Bold)
@@ -449,8 +480,30 @@ private fun ClipTrimPanel(
                 Button(onClick = { onSave(startMs, endMs); status = "Trim points saved to this project." }, enabled = player != null && (endMs == 0L || endMs > startMs), modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = StudioAccent)) { Text("Save Trim") }
                 OutlinedButton(onClick = { startMs = 0L; endMs = 0L; onSave(0L, 0L); status = "Trim points reset." }, enabled = player != null, modifier = Modifier.weight(1f)) { Text("Reset") }
             }
+            Button(
+                onClick = {
+                    isExporting = true
+                    exportProgress = 0
+                    status = "Preparing MP4 export..."
+                    exporter.start(videoUri, startMs, endMs)
+                },
+                enabled = !isExporting && player != null && (endMs == 0L || endMs > startMs),
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0E9F6E))
+            ) { Text(if (isExporting) "Exporting... $exportProgress%" else "Export Trimmed MP4") }
+            if (isExporting) {
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { exportProgress / 100f },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedButton(onClick = {
+                    exporter.cancel()
+                    isExporting = false
+                    status = "Export cancelled."
+                }, modifier = Modifier.fillMaxWidth()) { Text("Cancel Export") }
+            }
             Text(status, color = StudioMuted, fontSize = 11.sp)
-            Text("Saved edit points define the clip range. Actual trimmed MP4 rendering is a separate export step.", color = StudioMuted, fontSize = 10.sp, lineHeight = 15.sp)
+            Text("Exports the selected range as an MP4 into your Movies/VFX Creator Studio gallery folder.", color = StudioMuted, fontSize = 10.sp, lineHeight = 15.sp)
         }
     }
 }
