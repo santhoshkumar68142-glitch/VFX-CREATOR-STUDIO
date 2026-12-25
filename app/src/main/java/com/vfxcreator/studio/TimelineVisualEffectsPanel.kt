@@ -225,7 +225,8 @@ fun TimelineVisualEffectsPanel(
 fun TransitionPreviewOverlay(
     effects: List<StudioEffect>,
     clips: List<ProjectClip>,
-    playheadMs: Long
+    playheadMs: Long,
+    enabled: Boolean
 ) {
     val maxAlpha = effects.asSequence()
         .filter { it.enabled }
@@ -237,7 +238,7 @@ fun TransitionPreviewOverlay(
             TimelineVisualEffects.blackOverlayAlpha(playheadMs, boundary, transition.durationMs)
         }
         .maxOrNull() ?: 0f
-    if (maxAlpha > 0f) {
+    if (enabled && maxAlpha > 0f) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = maxAlpha)))
     }
 }
