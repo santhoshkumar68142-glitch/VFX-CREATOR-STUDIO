@@ -37,6 +37,7 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         )
         createClipsTable(db)
         createCreativeTables(db)
+        createAudioClipsTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -66,6 +67,7 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
             )
         }
         if (oldVersion < 5) createCreativeTables(db)
+        if (oldVersion < 6) createAudioClipsTable(db)
     }
 
     private fun createClipsTable(db: SQLiteDatabase) {
@@ -85,6 +87,28 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
             )
         """.trimIndent())
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_clips_project ON $TABLE_CLIPS($CLIP_PROJECT_ID, $CLIP_TIMELINE_START)")
+    }
+
+    private fun createAudioClipsTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS project_audio_clips (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id INTEGER NOT NULL,
+                track_id INTEGER NOT NULL,
+                media_uri TEXT NOT NULL,
+                display_name TEXT NOT NULL,
+                source_in_ms INTEGER NOT NULL DEFAULT 0,
+                source_out_ms INTEGER NOT NULL DEFAULT 0,
+                timeline_start_ms INTEGER NOT NULL DEFAULT 0,
+                volume REAL NOT NULL DEFAULT 1.0,
+                is_muted INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE,
+                FOREIGN KEY(track_id) REFERENCES studio_tracks(id) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_audio_clips_project ON project_audio_clips(project_id, timeline_start_ms)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_audio_clips_track ON project_audio_clips(track_id, timeline_start_ms)")
     }
 
     private fun createCreativeTables(db: SQLiteDatabase) {
@@ -196,6 +220,100 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         }
         return clips
     }
+
+    fun getAudioClips(projectId: Long): List<ProjectAudioClip> {
+        val result = mutableListOf<ProjectAudioClip>()
+        readableDatabase.query(
+            "project_audio_clips",
+            arrayOf("id", "project_id", "track_id", "media_uri", "display_name",
+                "source_in_ms", "source_out_ms", "timeline_start_ms", "volume", "is_muted", "created_at"),
+            "project_id = ?", arrayOf(projectId.toString()), null, null,
+            "timeline_start_ms ASC, id ASC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                result += ProjectAudioClip(
+                    id = cursor.getLong(0),
+                    projectId = cursor.getLong(1),
+                    trackId = cursor.getLong(2),
+                    mediaUri = cursor.getString(3),
+                    displayName = cursor.getString(4),
+                    sourceInMs = cursor.getLong(5),
+                    sourceOutMs = cursor.getLong(6),
+                    timelineStartMs = cursor.getLong(7),
+                    volume = cursor.getFloat(8),
+                    muted = cursor.getInt(9) != 0,
+                    createdAt = cursor.getLong(10)
+                )
+            }
+        }
+        return result
+    }
+
+    fun appendAudioClip(
+        projectId: Long,
+        trackId: Long,
+        mediaUri: String,
+        displayName: String,
+        durationMs: Long,
+        timelineStartMs: Long = 0L
+    ): Long {
+        require(durationMs >= 0L && timelineStartMs >= 0L)
+        val values = ContentValues().apply {
+            put("project_id", projectId)
+            put("track_id", trackId)
+            put("media_uri", mediaUri)
+            put("display_name", displayName.trim().ifBlank { "Audio clip" })
+            put("source_in_ms", 0L)
+            put("source_out_ms", durationMs)
+            put("timeline_start_ms", timelineStartMs)
+            put("volume", 1f)
+            put("is_muted", 0)
+            put("created_at", System.currentTimeMillis())
+        }
+        return writableDatabase.insertOrThrow("project_audio_clips", null, values)
+    }
+
+    fun updateAudioClip(
+        projectId: Long,
+        clipId: Long,
+        timelineStartMs: Long,
+        sourceInMs: Long,
+        sourceOutMs: Long,
+        volume: Float,
+        muted: Boolean
+    ): Boolean {
+        require(timelineStartMs >= 0L && sourceInMs >= 0L && sourceOutMs >= sourceInMs)
+        val values = ContentValues().apply {
+            put("timeline_start_ms", timelineStartMs)
+            put("source_in_ms", sourceInMs)
+            put("source_out_ms", sourceOutMs)
+            put("volume", volume.coerceIn(0f, 1f))
+            put("is_muted", if (muted) 1 else 0)
+        }
+        return writableDatabase.update(
+            "project_audio_clips", values, "id = ? AND project_id = ?",
+            arrayOf(clipId.toString(), projectId.toString())
+        ) > 0
+    }
+
+    fun moveAudioClipToTrack(projectId: Long, clipId: Long, trackId: Long): Boolean {
+        val isAudioTrack = readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM studio_tracks WHERE id = ? AND project_id = ? AND track_type = 'AUDIO'",
+            arrayOf(trackId.toString(), projectId.toString())
+        ).use { cursor -> cursor.moveToFirst() && cursor.getInt(0) > 0 }
+        if (!isAudioTrack) return false
+        val values = ContentValues().apply { put("track_id", trackId) }
+        return writableDatabase.update(
+            "project_audio_clips", values, "id = ? AND project_id = ?",
+            arrayOf(clipId.toString(), projectId.toString())
+        ) > 0
+    }
+
+    fun deleteAudioClip(projectId: Long, clipId: Long): Boolean =
+        writableDatabase.delete(
+            "project_audio_clips", "id = ? AND project_id = ?",
+            arrayOf(clipId.toString(), projectId.toString())
+        ) > 0
 
     fun ensureDefaultTracks(projectId: Long) {
         val db = writableDatabase
@@ -593,7 +711,7 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
 
     companion object {
         private const val DATABASE_NAME = "vfx_creator_studio.db"
-        private const val DATABASE_VERSION = 5
+        private const val DATABASE_VERSION = 6
         private const val TABLE_PROJECTS = "projects"
         private const val TABLE_CLIPS = "project_clips"
         private const val COLUMN_ID = "id"
