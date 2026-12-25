@@ -113,3 +113,26 @@ This document tracks the intended product scope. A listed feature is a requireme
 - [ ] Device capability detection.
 - [ ] Memory, battery and thermal awareness.
 - [ ] Clear errors for unsupported operations.
+
+
+## Implementation status — current development batch
+
+Implemented foundations:
+- [x] Persistent track records for video, audio, text, graphics, effects and 3D track types.
+- [x] Default video and audio tracks are initialized for existing projects.
+- [x] Editor track manager can add track types and save track mute state.
+- [x] Persistent layer, effect-stack and keyframe database tables.
+- [x] Domain models for transforms, color grading, chroma key, audio mixing, masks, tracking, particles and 3D scene objects.
+- [x] Timeline playback-plan calculations, keyframe interpolation and audio fade-envelope calculations.
+- [x] Export-profile validation model and initial effect identifier catalog.
+- [x] Unit tests for timeline duration and keyframe interpolation.
+
+Not yet end-to-end complete:
+- Track records are not yet composited into simultaneous multi-track video/audio playback or export.
+- Text, stickers, overlays, masks, transitions, color grading, chroma key and effects still need their preview and render implementations.
+- Saved clip speed/volume values are not yet applied to full-timeline playback/export.
+- Tracking, 3D scene rendering, AI model inference and physical simulations are model foundations only, not finished user-facing tools.
+- Export profile settings are modeled but not yet connected to the encoder controls.
+- Real-device testing remains required.
+
+A feature is marked complete only after editor preview, saved-project reload and final export all agree, and tests pass on supported Android hardware.
