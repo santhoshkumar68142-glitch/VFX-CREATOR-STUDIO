@@ -246,6 +246,19 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         }
     }
 
+    fun updateClipSettings(projectId: Long, clipId: Long, speed: Float, volume: Float): Boolean {
+        val values = ContentValues().apply {
+            put(CLIP_SPEED, speed.coerceIn(0.25f, 4f))
+            put(CLIP_VOLUME, volume.coerceIn(0f, 1f))
+        }
+        return writableDatabase.update(
+            TABLE_CLIPS,
+            values,
+            "$CLIP_ID = ? AND $CLIP_PROJECT_ID = ?",
+            arrayOf(clipId.toString(), projectId.toString())
+        ) > 0
+    }
+
     fun updateProjectTrim(projectId: Long, startMs: Long, endMs: Long) {
         val values = ContentValues().apply {
             put(COLUMN_TRIM_START_MS, startMs.coerceAtLeast(0L))
