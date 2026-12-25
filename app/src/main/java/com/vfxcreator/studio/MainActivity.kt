@@ -364,10 +364,6 @@ private fun EditorScreen(
             player.playWhenReady = false
         }
     }
-    LaunchedEffect(player, playbackSpeed, previewVolume, isMuted) {
-        player?.setPlaybackSpeed(playbackSpeed.coerceIn(0.25f, 4f))
-        player?.volume = if (isMuted) 0f else previewVolume.coerceIn(0f, 1f)
-    }
     DisposableEffect(player) {
         onDispose { player?.release() }
     }
@@ -380,6 +376,10 @@ private fun EditorScreen(
     val timelineClips = remember(project.id) { mutableStateListOf<ProjectClip>() }
     var savedVisualEffects by remember(project.id) { mutableStateOf(emptyList<StudioEffect>()) }
 
+    LaunchedEffect(player, playbackSpeed, previewVolume, isMuted) {
+        player?.setPlaybackSpeed(playbackSpeed.coerceIn(0.25f, 4f))
+        player?.volume = if (isMuted) 0f else previewVolume.coerceIn(0f, 1f)
+    }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
