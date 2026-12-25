@@ -311,6 +311,7 @@ private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVid
     DisposableEffect(player) {
         onDispose { player?.release() }
     }
+    var playbackSpeed by remember(player) { mutableStateOf(1f) }
 
     Scaffold(containerColor = StudioBackground) { padding ->
         Column(
@@ -336,6 +337,30 @@ private fun EditorScreen(project: StudioProject, onBack: () -> Unit, onImportVid
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("No video imported", color = StudioText, fontWeight = FontWeight.SemiBold)
                         Text("Choose a video from your phone gallery.", color = StudioMuted, fontSize = 12.sp)
+                    }
+                }
+            }
+            if (player != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("PLAYBACK SPEED", color = StudioMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(0.5f, 0.75f, 1f, 1.5f, 2f).forEach { speed ->
+                            val selected = playbackSpeed == speed
+                            OutlinedButton(
+                                onClick = {
+                                    playbackSpeed = speed
+                                    player.setPlaybackSpeed(speed)
+                                },
+                                modifier = Modifier.weight(1f),
+                                contentPadding = PaddingValues(horizontal = 2.dp, vertical = 8.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (selected) Color(0xFF292044) else Color.Transparent,
+                                    contentColor = if (selected) Color(0xFFB9A5FF) else StudioText
+                                )
+                            ) {
+                                Text(speed.toString() + "x", fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                            }
+                        }
                     }
                 }
             }
