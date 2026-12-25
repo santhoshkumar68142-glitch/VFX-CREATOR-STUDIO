@@ -146,7 +146,7 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         return writableDatabase.insertOrThrow(TABLE_PROJECTS, null, values)
     }
 
-    fun updateProjectMedia(projectId: Long, mediaUri: String) {
+    fun updateProjectMedia(projectId: Long, mediaUri: String, durationMs: Long = 0L) {
         val db = writableDatabase
         db.beginTransaction()
         try {
@@ -160,7 +160,7 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
                 put(CLIP_PROJECT_ID, projectId)
                 put(CLIP_MEDIA_URI, mediaUri)
                 put(CLIP_SOURCE_IN, 0L)
-                put(CLIP_SOURCE_OUT, 0L)
+                put(CLIP_SOURCE_OUT, durationMs.coerceAtLeast(0L))
                 put(CLIP_TIMELINE_START, 0L)
                 put(CLIP_SPEED, 1f)
                 put(CLIP_VOLUME, 1f)
@@ -169,6 +169,38 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
             }
             db.insertOrThrow(TABLE_CLIPS, null, clip)
             db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun appendClip(projectId: Long, mediaUri: String, durationMs: Long): Long {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val existing = getClips(projectId)
+            val timelineEnd = existing.maxOfOrNull { clip ->
+                val duration = if (clip.sourceOutMs > clip.sourceInMs) {
+                    ((clip.sourceOutMs - clip.sourceInMs) / clip.speed.coerceAtLeast(0.01f)).toLong()
+                } else {
+                    0L
+                }
+                clip.timelineStartMs + duration
+            } ?: 0L
+            val values = ContentValues().apply {
+                put(CLIP_PROJECT_ID, projectId)
+                put(CLIP_MEDIA_URI, mediaUri)
+                put(CLIP_SOURCE_IN, 0L)
+                put(CLIP_SOURCE_OUT, durationMs.coerceAtLeast(0L))
+                put(CLIP_TIMELINE_START, timelineEnd)
+                put(CLIP_SPEED, 1f)
+                put(CLIP_VOLUME, 1f)
+                put(CLIP_TRACK_INDEX, 0)
+                put(CLIP_CREATED_AT, System.currentTimeMillis())
+            }
+            val id = db.insertOrThrow(TABLE_CLIPS, null, values)
+            db.setTransactionSuccessful()
+            return id
         } finally {
             db.endTransaction()
         }
