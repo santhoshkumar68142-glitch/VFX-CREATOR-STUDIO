@@ -28,7 +28,6 @@ import androidx.media3.transformer.Transformer
 import com.vfxcreator.studio.data.ProjectClip
 import com.vfxcreator.studio.data.ProjectAudioClip
 import com.vfxcreator.studio.data.StudioTrack
-import com.vfxcreator.studio.data.TrackType
 import com.vfxcreator.studio.engine.AudioTrackEngine
 import java.io.File
 import java.nio.ByteBuffer
