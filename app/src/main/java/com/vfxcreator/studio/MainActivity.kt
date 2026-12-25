@@ -487,17 +487,24 @@ private fun ClipTimelinePanel(
 ) {
     val scope = rememberCoroutineScope()
     val clips = remember(projectId) { mutableStateListOf<ProjectClip>() }
-    var status by remember(projectId) { mutableStateOf("Select a position in the preview, then split the clip.") }
+    var selectedClipId by remember(projectId) { mutableStateOf<Long?>(null) }
+    var status by remember(projectId) { mutableStateOf("Select a clip, then split, reorder or delete it.") }
 
     fun refresh() {
         scope.launch {
             val updated = withContext(Dispatchers.IO) { database.getClips(projectId) }
             clips.clear()
             clips.addAll(updated)
+            if (selectedClipId == null || updated.none { it.id == selectedClipId }) {
+                selectedClipId = updated.firstOrNull()?.id
+            }
         }
     }
 
     LaunchedEffect(projectId) { refresh() }
+
+    val selectedIndex = clips.indexOfFirst { it.id == selectedClipId }
+    val selectedClip = clips.getOrNull(selectedIndex)
 
     Surface(color = Color(0xFF111827), shape = RoundedCornerShape(14.dp)) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -509,8 +516,20 @@ private fun ClipTimelinePanel(
                 Text("Timeline clip is being prepared.", color = StudioMuted, fontSize = 11.sp)
             } else {
                 clips.forEachIndexed { index, clip ->
-                    Column(Modifier.fillMaxWidth().background(Color(0xFF292044), RoundedCornerShape(8.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("VIDEO ${index + 1}  •  TRACK ${clip.trackIndex + 1}", color = StudioText, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    val isSelected = clip.id == selectedClipId
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .background(if (isSelected) Color(0xFF44336F) else Color(0xFF20283A), RoundedCornerShape(8.dp))
+                            .clickable { selectedClipId = clip.id }
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Text(
+                            (if (isSelected) "●  " else "") + "VIDEO ${index + 1}  •  TRACK ${clip.trackIndex + 1}",
+                            color = StudioText,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        )
                         Text(
                             "Source ${formatTimecode(clip.sourceInMs)} – ${if (clip.sourceOutMs > 0L) formatTimecode(clip.sourceOutMs) else "Full media"}  •  Timeline ${formatTimecode(clip.timelineStartMs)}",
                             color = StudioMuted,
@@ -519,26 +538,70 @@ private fun ClipTimelinePanel(
                     }
                 }
             }
-            Button(
-                onClick = {
-                    val currentPlayer = player
-                    val clip = clips.firstOrNull { playheadMs > it.sourceInMs && (it.sourceOutMs <= 0L || playheadMs < it.sourceOutMs) }
-                    if (currentPlayer == null || clip == null || durationMs <= 0L) {
-                        status = "Move the playhead inside a clip before splitting."
-                    } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        val clip = selectedClip
+                        if (clip == null || player == null || durationMs <= 0L) {
+                            status = "Select a clip and wait for video duration to load."
+                        } else {
+                            scope.launch {
+                                val split = withContext(Dispatchers.IO) {
+                                    database.splitClip(projectId, clip.id, playheadMs, durationMs)
+                                }
+                                refresh()
+                                status = if (split) "Selected clip split at ${formatTimecode(playheadMs)}." else "Move playhead inside the selected clip."
+                            }
+                        }
+                    },
+                    enabled = selectedClip != null && player != null && durationMs > 0L,
+                    modifier = Modifier.weight(1f)
+                ) { Text("SPLIT") }
+                OutlinedButton(
+                    onClick = {
+                        val clip = selectedClip ?: return@OutlinedButton
                         scope.launch {
-                            val split = withContext(Dispatchers.IO) {
-                                database.splitClip(projectId, clip.id, playheadMs, durationMs)
+                            val deleted = withContext(Dispatchers.IO) { database.deleteClip(projectId, clip.id) }
+                            refresh()
+                            status = if (deleted) "Clip deleted from timeline." else "Could not delete clip."
+                        }
+                    },
+                    enabled = selectedClip != null,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFCA5A5))
+                ) { Text("DELETE") }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        val clip = selectedClip ?: return@OutlinedButton
+                        scope.launch {
+                            val moved = withContext(Dispatchers.IO) {
+                                database.reorderClip(projectId, clip.id, -1, durationMs)
                             }
                             refresh()
-                            status = if (split) "Clip split at ${formatTimecode(playheadMs)}." else "Split point must be inside the clip."
+                            status = if (moved) "Clip moved earlier in timeline." else "This clip is already first."
                         }
-                    }
-                },
-                enabled = player != null && clips.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = StudioAccent)
-            ) { Text("SPLIT CLIP AT PLAYHEAD") }
+                    },
+                    enabled = selectedClip != null && selectedIndex > 0,
+                    modifier = Modifier.weight(1f)
+                ) { Text("↑ MOVE EARLIER") }
+                OutlinedButton(
+                    onClick = {
+                        val clip = selectedClip ?: return@OutlinedButton
+                        scope.launch {
+                            val moved = withContext(Dispatchers.IO) {
+                                database.reorderClip(projectId, clip.id, 1, durationMs)
+                            }
+                            refresh()
+                            status = if (moved) "Clip moved later in timeline." else "This clip is already last."
+                        }
+                    },
+                    enabled = selectedClip != null && selectedIndex >= 0 && selectedIndex < clips.lastIndex,
+                    modifier = Modifier.weight(1f)
+                ) { Text("↓ MOVE LATER") }
+            }
+            Text("Tap a clip to select it. Reorder updates its timeline position.", color = StudioMuted, fontSize = 10.sp)
             Text(status, color = StudioMuted, fontSize = 10.sp)
         }
     }
