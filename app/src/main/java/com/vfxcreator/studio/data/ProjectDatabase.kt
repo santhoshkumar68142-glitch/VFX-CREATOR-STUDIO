@@ -209,6 +209,43 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         }
     }
 
+    fun deleteClip(projectId: Long, clipId: Long): Boolean {
+        return writableDatabase.delete(
+            TABLE_CLIPS,
+            "$CLIP_ID = ? AND $CLIP_PROJECT_ID = ?",
+            arrayOf(clipId.toString(), projectId.toString())
+        ) > 0
+    }
+
+    fun reorderClip(projectId: Long, clipId: Long, direction: Int, sourceDurationMs: Long): Boolean {
+        if (direction != -1 && direction != 1) return false
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val clips = getClips(projectId).toMutableList()
+            val index = clips.indexOfFirst { it.id == clipId }
+            val targetIndex = index + direction
+            if (index < 0 || targetIndex !in clips.indices) return false
+
+            val selected = clips.removeAt(index)
+            clips.add(targetIndex, selected)
+            var timelinePosition = 0L
+            clips.forEach { clip ->
+                val values = ContentValues().apply {
+                    put(CLIP_TIMELINE_START, timelinePosition)
+                }
+                db.update(TABLE_CLIPS, values, "$CLIP_ID = ?", arrayOf(clip.id.toString()))
+                val clipOut = if (clip.sourceOutMs > clip.sourceInMs) clip.sourceOutMs else sourceDurationMs
+                val sourceLength = (clipOut - clip.sourceInMs).coerceAtLeast(0L)
+                timelinePosition += (sourceLength / clip.speed.coerceAtLeast(0.01f)).toLong()
+            }
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun updateProjectTrim(projectId: Long, startMs: Long, endMs: Long) {
         val values = ContentValues().apply {
             put(COLUMN_TRIM_START_MS, startMs.coerceAtLeast(0L))
