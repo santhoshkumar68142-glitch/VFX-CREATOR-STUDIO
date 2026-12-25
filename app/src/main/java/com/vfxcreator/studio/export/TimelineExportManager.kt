@@ -29,6 +29,7 @@ import com.vfxcreator.studio.data.ProjectClip
 import com.vfxcreator.studio.data.ProjectAudioClip
 import com.vfxcreator.studio.data.StudioTrack
 import com.vfxcreator.studio.data.TrackType
+import com.vfxcreator.studio.engine.AudioTrackEngine
 import java.io.File
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
@@ -113,14 +114,8 @@ class TimelineExportManager(
             }
 
             val sequences = mutableListOf(EditedMediaItemSequence(editedItems))
-            val activeAudioTrackIds = audioTracks
-                .filter { it.type == TrackType.AUDIO && !it.muted }
-                .map { it.id }
-                .toSet()
             val silenceFiles = mutableMapOf<Long, File>()
-            audioClips
-                .filter { !it.muted && it.trackId in activeAudioTrackIds && it.volume > 0f }
-                .sortedBy { it.timelineStartMs }
+            AudioTrackEngine.exportableClips(audioClips, audioTracks)
                 .forEach { clip ->
                     val sourceEnd = if (clip.sourceOutMs > clip.sourceInMs) {
                         clip.sourceOutMs
