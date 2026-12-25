@@ -301,6 +301,20 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         return result
     }
 
+    fun updateLayer(layerId: Long, name: String, payloadJson: String, startMs: Long, durationMs: Long): Boolean {
+        require(startMs >= 0L && durationMs >= 0L)
+        val values = ContentValues().apply {
+            put("name", name.trim())
+            put("payload_json", payloadJson)
+            put("start_ms", startMs)
+            put("duration_ms", durationMs)
+        }
+        return writableDatabase.update("studio_layers", values, "id = ?", arrayOf(layerId.toString())) > 0
+    }
+
+    fun deleteLayer(projectId: Long, layerId: Long): Boolean =
+        writableDatabase.delete("studio_layers", "id = ? AND project_id = ?", arrayOf(layerId.toString(), projectId.toString())) > 0
+
     fun saveKeyframe(projectId: Long, layerId: Long, property: String, timeMs: Long,
                      value: Float, interpolation: InterpolationType = InterpolationType.LINEAR): Long {
         require(property.isNotBlank() && timeMs >= 0L && value.isFinite())
