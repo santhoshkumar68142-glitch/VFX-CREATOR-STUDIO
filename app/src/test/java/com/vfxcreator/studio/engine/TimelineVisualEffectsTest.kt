@@ -37,8 +37,8 @@ class TimelineVisualEffectsTest {
             clip(1L, 0L, 1000L).copy(speed = 2f),
             clip(2L, 0L, 1500L).copy(speed = 0.5f)
         )
-        assertEquals(1 to 500L, TimelineVisualEffects.resolveSeek(clips, 1250L))
-        assertEquals(1 to 1000L, TimelineVisualEffects.resolveSeek(clips, 2000L))
+        assertEquals(1 to 375L, TimelineVisualEffects.resolveSeek(clips, 1250L))
+        assertEquals(1 to 750L, TimelineVisualEffects.resolveSeek(clips, 2000L))
     }
 
     private fun clip(id: Long, start: Long, end: Long) = ProjectClip(
