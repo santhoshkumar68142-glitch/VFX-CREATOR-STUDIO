@@ -130,7 +130,7 @@ Implemented foundations:
 Not yet end-to-end complete:
 - Track records are not yet composited into simultaneous multi-track video/audio playback or export.
 - Text, stickers, overlays, masks, transitions, color grading, chroma key and effects still need their preview and render implementations.
-- Saved clip speed/volume values are not yet applied to full-timeline playback/export.
+- Saved per-clip speed and volume are applied to selected-clip preview, sequential full-timeline playback, and per-clip Transformer export effects. Speed changes keep audio/video timing linked; volume uses Media3 gain processing.
 - Tracking, 3D scene rendering, AI model inference and physical simulations are model foundations only, not finished user-facing tools.
 - Export profile settings are modeled but not yet connected to the encoder controls.
 - Real-device testing remains required.
@@ -154,3 +154,12 @@ A feature is marked complete only after editor preview, saved-project reload and
 - Adjacent clip transitions can be configured and saved with a duration on the timeline.
 - Fade-to-black transitions are rendered as a timed overlay during full-timeline preview. Cross-dissolve and wipe are saved as transition metadata but still require the multi-frame compositor before they can be rendered.
 - Full-timeline seek maps the global playhead to the correct playlist item and local item position.
+
+
+## Per-clip playback and audio gain milestone
+
+- Saved clip speed (0.25x–4x) is applied when previewing a selected clip and when each clip becomes active during full-timeline playlist playback.
+- Saved clip volume (0%–100%) is applied to selected-clip preview and automatically changes at playlist clip boundaries.
+- Full-timeline MP4 export applies per-clip speed adjustment with linked audio/video timing and per-clip audio gain processing, alongside the saved global video filter.
+- Global timeline seeking converts timeline time into the correct source position using each clip's speed.
+- Limitation: this does not yet provide independently positioned simultaneous audio tracks, waveform editing, fades or a full multitrack audio mixer. Those require a separate audio-sequence/render pipeline.
