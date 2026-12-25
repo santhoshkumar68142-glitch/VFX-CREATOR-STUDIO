@@ -67,11 +67,14 @@ object TimelineVisualEffects {
         val ordered = clips.sortedBy { it.timelineStartMs }
         var offset = 0L
         ordered.forEachIndexed { index, clip ->
-            val length = (clip.sourceOutMs - clip.sourceInMs).coerceAtLeast(0L)
-            if (timelinePositionMs < offset + length || index == ordered.lastIndex) {
-                return index to (timelinePositionMs - offset).coerceIn(0L, length)
+            val sourceLength = (clip.sourceOutMs - clip.sourceInMs).coerceAtLeast(0L)
+            val speed = clip.speed.coerceIn(0.25f, 4f)
+            val timelineLength = (sourceLength / speed).toLong()
+            if (timelinePositionMs < offset + timelineLength || index == ordered.lastIndex) {
+                val localTimelineMs = (timelinePositionMs - offset).coerceIn(0L, timelineLength)
+                return index to (localTimelineMs * speed).toLong().coerceIn(0L, sourceLength)
             }
-            offset += length
+            offset += timelineLength
         }
         return null
     }
