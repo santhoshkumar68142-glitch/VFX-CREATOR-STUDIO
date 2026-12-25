@@ -58,6 +58,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.vfxcreator.studio.export.VideoExportManager
+import com.vfxcreator.studio.export.TimelineExportManager
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.delay
 import com.vfxcreator.studio.data.ProjectDatabase
@@ -542,6 +543,7 @@ private fun EditorScreen(
                         selectedClipStartMs = clip.sourceInMs
                     }
                 )
+                TimelineExportPanel(database = database, projectId = project.id)
                 ClipTrimPanel(
                     videoUri = videoUri,
                     player = player,
@@ -798,6 +800,84 @@ private fun WorkspaceCard(workspace: Workspace, selected: Boolean, onClick: () -
 }
 
 @OptIn(UnstableApi::class)
+@OptIn(UnstableApi::class)
+@Composable
+private fun TimelineExportPanel(database: ProjectDatabase, projectId: Long) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var isExporting by remember(projectId) { mutableStateOf(false) }
+    var progress by remember(projectId) { mutableStateOf(0) }
+    var status by remember(projectId) { mutableStateOf("Combine all timeline clips into one MP4 file.") }
+    val exporter = remember(context, projectId) {
+        TimelineExportManager(
+            context = context,
+            onProgress = { progress = it },
+            onCompleted = {
+                isExporting = false
+                status = "Full timeline MP4 saved to Movies/VFX Creator Studio."
+            },
+            onError = {
+                isExporting = false
+                status = "Timeline export failed: $it"
+            }
+        )
+    }
+    DisposableEffect(exporter) { onDispose { exporter.close() } }
+    LaunchedEffect(isExporting) {
+        while (isExporting) {
+            exporter.updateProgress()
+            delay(500)
+        }
+    }
+
+    Surface(color = StudioSurface, shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("FULL TIMELINE EXPORT", color = StudioText, fontWeight = FontWeight.Bold)
+            Text("Combines the clips in timeline order and respects each clip's saved IN/OUT range.", color = StudioMuted, fontSize = 11.sp, lineHeight = 16.sp)
+            Button(
+                onClick = {
+                    isExporting = true
+                    progress = 0
+                    status = "Preparing timeline clips..."
+                    scope.launch {
+                        try {
+                            val clips = withContext(Dispatchers.IO) { database.getClips(projectId) }
+                            if (clips.isEmpty()) {
+                                isExporting = false
+                                status = "Add at least one video clip before exporting."
+                            } else {
+                                exporter.start(clips)
+                                status = "Exporting ${clips.size} timeline clip(s)..."
+                            }
+                        } catch (error: Exception) {
+                            isExporting = false
+                            status = "Could not load timeline: ${error.localizedMessage ?: "unknown error"}"
+                        }
+                    }
+                },
+                enabled = !isExporting,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0E9F6E))
+            ) { Text(if (isExporting) "EXPORTING... $progress%" else "EXPORT FULL TIMELINE MP4") }
+            if (isExporting) {
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { progress / 100f },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedButton(
+                    onClick = {
+                        exporter.cancel()
+                        isExporting = false
+                        status = "Timeline export cancelled."
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("CANCEL TIMELINE EXPORT") }
+            }
+            Text(status, color = StudioMuted, fontSize = 10.sp)
+        }
+    }
+}
+
 @Composable
 private fun ClipTrimPanel(
     videoUri: Uri,
