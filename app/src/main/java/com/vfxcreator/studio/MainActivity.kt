@@ -1077,12 +1077,20 @@ private fun TimelineExportPanel(database: ProjectDatabase, projectId: Long) {
                         try {
                             val clips = withContext(Dispatchers.IO) { database.getClips(projectId) }
                             val effects = withContext(Dispatchers.IO) { database.getEffects(projectId) }
+                            val audioClips = withContext(Dispatchers.IO) { database.getAudioClips(projectId) }
+                            val audioTracks = withContext(Dispatchers.IO) {
+                                database.getTracks(projectId).filter { it.type == TrackType.AUDIO }
+                            }
                             if (clips.isEmpty()) {
                                 isExporting = false
                                 status = "Add at least one video clip before exporting."
                             } else {
-                                exporter.start(clips, effects)
-                                status = "Exporting ${clips.size} timeline clip(s) with saved video filters..."
+                                exporter.start(clips, effects, audioClips, audioTracks)
+                                val activeAudioCount = audioClips.count { clip ->
+                                    !clip.muted && clip.volume > 0f &&
+                                        audioTracks.any { it.id == clip.trackId && !it.muted }
+                                }
+                                status = "Exporting ${clips.size} video clip(s) and ${activeAudioCount} audio clip(s) with saved filters..."
                             }
                         } catch (error: Exception) {
                             isExporting = false
