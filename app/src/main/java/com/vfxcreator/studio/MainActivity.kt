@@ -65,6 +65,7 @@ import com.vfxcreator.studio.data.ProjectDatabase
 import com.vfxcreator.studio.data.ProjectClip
 import com.vfxcreator.studio.data.TrackType
 import com.vfxcreator.studio.data.StudioTrack
+import com.vfxcreator.studio.data.LayerType
 import com.vfxcreator.studio.data.StudioProject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -386,10 +387,13 @@ private fun EditorScreen(
             Text(project.name, color = StudioText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("MEDIA PREVIEW", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             if (player != null) {
-                AndroidView(
-                    factory = { viewContext -> PlayerView(viewContext).apply { this.player = player; useController = true } },
-                    modifier = Modifier.fillMaxWidth().height(230.dp)
-                )
+                Box(Modifier.fillMaxWidth().height(230.dp)) {
+                    AndroidView(
+                        factory = { viewContext -> PlayerView(viewContext).apply { this.player = player; useController = true } },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    TextOverlayPreview(database = database, projectId = project.id, playheadMs = playheadMs)
+                }
             } else {
                 Box(
                     Modifier.fillMaxWidth().height(230.dp).background(Color(0xFF05070C), RoundedCornerShape(16.dp)),
@@ -534,6 +538,7 @@ private fun EditorScreen(
             }
             Text("TIMELINE", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             TrackManagerPanel(database = database, projectId = project.id)
+            TextOverlayStudioPanel(database = database, projectId = project.id, playheadMs = playheadMs, defaultDurationMs = durationMs.takeIf { it > 0L } ?: 3000L)
             if (videoUri != null) {
                 ClipTimelinePanel(
                     database = database,
