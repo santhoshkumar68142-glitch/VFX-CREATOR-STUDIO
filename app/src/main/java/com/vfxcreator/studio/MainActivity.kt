@@ -601,7 +601,40 @@ private fun ClipTimelinePanel(
                     modifier = Modifier.weight(1f)
                 ) { Text("↓ MOVE LATER") }
             }
-            Text("Tap a clip to select it. Reorder updates its timeline position.", color = StudioMuted, fontSize = 10.sp)
+            if (selectedClip != null) {
+                var clipSpeed by remember(selectedClip.id, selectedClip.speed) { mutableStateOf(selectedClip.speed) }
+                var clipVolume by remember(selectedClip.id, selectedClip.volume) { mutableStateOf(selectedClip.volume) }
+                Surface(color = Color(0xFF20283A), shape = RoundedCornerShape(10.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("SELECTED CLIP SETTINGS", color = StudioText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Clip speed", color = StudioMuted, fontSize = 10.sp)
+                            Text(String.format(Locale.getDefault(), "%.2fx", clipSpeed), color = Color(0xFFB9A5FF), fontSize = 10.sp)
+                        }
+                        Slider(value = clipSpeed, onValueChange = { clipSpeed = it }, valueRange = 0.25f..4f)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Clip volume", color = StudioMuted, fontSize = 10.sp)
+                            Text("${(clipVolume * 100).toInt()}%", color = Color(0xFFB9A5FF), fontSize = 10.sp)
+                        }
+                        Slider(value = clipVolume, onValueChange = { clipVolume = it }, valueRange = 0f..1f)
+                        Button(
+                            onClick = {
+                                val clip = selectedClip
+                                scope.launch {
+                                    val saved = withContext(Dispatchers.IO) {
+                                        database.updateClipSettings(projectId, clip.id, clipSpeed, clipVolume)
+                                    }
+                                    refresh()
+                                    status = if (saved) "Clip speed and volume settings saved." else "Could not save clip settings."
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = StudioAccent)
+                        ) { Text("SAVE CLIP SETTINGS") }
+                    }
+                }
+            }
+            Text("Tap a clip to select it. Reorder updates its timeline position. Clip settings are saved for timeline rendering.", color = StudioMuted, fontSize = 10.sp)
             Text(status, color = StudioMuted, fontSize = 10.sp)
         }
     }
