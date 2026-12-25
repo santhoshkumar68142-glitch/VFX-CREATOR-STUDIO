@@ -5,14 +5,16 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
-import androidx.media3.common.util.UnstableApi
 import java.io.File
 import java.io.FileInputStream
 import java.text.SimpleDateFormat
@@ -29,6 +31,7 @@ class VideoExportManager(
 ) {
     private val progressHolder = ProgressHolder()
     private val worker = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var transformer: Transformer? = null
     private var outputFile: File? = null
 
@@ -37,9 +40,14 @@ class VideoExportManager(
             onError("An export is already running.")
             return
         }
+        if (startMs < 0L || (endMs > 0L && endMs <= startMs)) {
+            onError("Choose a valid trim range before exporting.")
+            return
+        }
+
         try {
             val clipping = MediaItem.ClippingConfiguration.Builder()
-                .setStartPositionMs(startMs.coerceAtLeast(0L))
+                .setStartPositionMs(startMs)
                 .apply { if (endMs > 0L) setEndPositionMs(endMs) }
                 .build()
             val mediaItem = MediaItem.Builder()
@@ -49,44 +57,30 @@ class VideoExportManager(
             val editedItem = EditedMediaItem.Builder(mediaItem).build()
             val file = File(context.cacheDir, "vfx_export_${System.currentTimeMillis()}.mp4")
             outputFile = file
+
             val listener = object : Transformer.Listener {
-                override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: ExportResult) {
+                override fun onCompleted(
+                    composition: androidx.media3.transformer.Composition,
+                    exportResult: ExportResult
+                ) {
                     worker.execute {
                         try {
                             val name = "VFX_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.mp4"
-                            val values = ContentValues().apply {
-                                put(MediaStore.Video.Media.DISPLAY_NAME, name)
-                                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                    put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/VFX Creator Studio")
-                                    put(MediaStore.Video.Media.IS_PENDING, 1)
-                                }
+                            val savedUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                saveToMediaStore(file, name)
+                            } else {
+                                saveToAppMoviesFolder(file, name)
                             }
-                            val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                            val destination = context.contentResolver.insert(collection, values)
-                                ?: throw IllegalStateException("Could not create a gallery video entry.")
-                            try {
-                                context.contentResolver.openOutputStream(destination)?.use { output ->
-                                    FileInputStream(file).use { input -> input.copyTo(output) }
-                                } ?: throw IllegalStateException("Could not open the gallery output.")
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                    val ready = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
-                                    context.contentResolver.update(destination, ready, null, null)
-                                }
-                                file.delete()
-                                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                    transformer = null
-                                    outputFile = null
-                                    onProgress(100)
-                                    onCompleted(destination)
-                                }
-                            } catch (error: Exception) {
-                                context.contentResolver.delete(destination, null, null)
-                                throw error
+                            file.delete()
+                            mainHandler.post {
+                                transformer = null
+                                outputFile = null
+                                onProgress(100)
+                                onCompleted(savedUri)
                             }
                         } catch (error: Exception) {
                             file.delete()
-                            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                            mainHandler.post {
                                 transformer = null
                                 outputFile = null
                                 onError(error.localizedMessage ?: "Could not save exported video.")
@@ -103,9 +97,12 @@ class VideoExportManager(
                     outputFile?.delete()
                     outputFile = null
                     transformer = null
-                    onError(exportException.localizedMessage ?: "Video export failed.")
+                    this@VideoExportManager.onError(
+                        exportException.localizedMessage ?: "Video export failed."
+                    )
                 }
             }
+
             transformer = Transformer.Builder(context).addListener(listener).build()
             transformer?.start(editedItem, file.absolutePath)
         } catch (error: Exception) {
@@ -116,10 +113,55 @@ class VideoExportManager(
         }
     }
 
+    private fun saveToMediaStore(file: File, name: String): Uri {
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, name)
+            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(
+                MediaStore.Video.Media.RELATIVE_PATH,
+                Environment.DIRECTORY_MOVIES + "/VFX Creator Studio"
+            )
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }
+        val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val destination = context.contentResolver.insert(collection, values)
+            ?: throw IllegalStateException("Could not create a gallery video entry.")
+        try {
+            context.contentResolver.openOutputStream(destination)?.use { output ->
+                FileInputStream(file).use { input -> input.copyTo(output) }
+            } ?: throw IllegalStateException("Could not open the gallery output.")
+            val ready = ContentValues().apply {
+                put(MediaStore.Video.Media.IS_PENDING, 0)
+            }
+            context.contentResolver.update(destination, ready, null, null)
+            return destination
+        } catch (error: Exception) {
+            context.contentResolver.delete(destination, null, null)
+            throw error
+        }
+    }
+
+    private fun saveToAppMoviesFolder(file: File, name: String): Uri {
+        val moviesDirectory = File(
+            context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir,
+            "VFX Creator Studio"
+        )
+        if (!moviesDirectory.exists() && !moviesDirectory.mkdirs()) {
+            throw IllegalStateException("Could not create the app video folder.")
+        }
+        val destination = File(moviesDirectory, name)
+        FileInputStream(file).use { input ->
+            destination.outputStream().use { output -> input.copyTo(output) }
+        }
+        return Uri.fromFile(destination)
+    }
+
     fun updateProgress() {
         val active = transformer ?: return
         val state = active.getProgress(progressHolder)
-        if (state == Transformer.PROGRESS_STATE_AVAILABLE) onProgress(progressHolder.progress)
+        if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
+            onProgress(progressHolder.progress.coerceIn(0, 100))
+        }
     }
 
     fun cancel() {
