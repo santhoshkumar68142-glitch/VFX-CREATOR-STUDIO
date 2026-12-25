@@ -128,7 +128,7 @@ Implemented foundations:
 - [x] Unit tests for timeline duration and keyframe interpolation.
 
 Not yet end-to-end complete:
-- Track records are not yet composited into simultaneous multi-track video/audio playback or export.
+- Video and audio track records are not yet composited into simultaneous multi-track playback or export.
 - Text, stickers, overlays, masks, transitions, color grading, chroma key and effects still need their preview and render implementations.
 - Saved per-clip speed and volume are applied to selected-clip preview, sequential full-timeline playback, and per-clip Transformer export effects. Speed changes keep audio/video timing linked; volume uses Media3 gain processing.
 - Tracking, 3D scene rendering, AI model inference and physical simulations are model foundations only, not finished user-facing tools.
@@ -163,3 +163,13 @@ A feature is marked complete only after editor preview, saved-project reload and
 - Full-timeline MP4 export applies per-clip speed adjustment with linked audio/video timing and per-clip audio gain processing, alongside the saved global video filter.
 - Global timeline seeking converts timeline time into the correct source position using each clip's speed.
 - Limitation: this does not yet provide independently positioned simultaneous audio tracks, waveform editing, fades or a full multitrack audio mixer. Those require a separate audio-sequence/render pipeline.
+
+
+## Independent audio timeline milestone
+
+- Added a versioned project database table for independent audio clips, associated with separate AUDIO tracks.
+- Audio files can be imported from Android's document picker and stored with their URI, display name and source duration.
+- Audio clips have independent timeline positions and can overlap across multiple audio tracks.
+- The editor can create/select audio tracks, move clips between tracks, adjust clip timeline position and gain, mute clips, and delete clips.
+- Audio clip metadata survives project reload and is covered by timeline-engine unit tests for overlap, active ranges, gain/mute behavior and position bounds.
+- Limitation: imported audio is currently managed as editable timeline data; synchronized live playback/mixing with the video preview, waveform rendering, source trim handles, fades, and final MP4 audio composition are not yet connected. Do not treat this milestone as a completed audio mixer.
