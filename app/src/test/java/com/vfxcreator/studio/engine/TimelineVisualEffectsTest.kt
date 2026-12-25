@@ -32,6 +32,15 @@ class TimelineVisualEffectsTest {
         assertNull(TimelineVisualEffects.resolveSeek(emptyList(), 0L))
     }
 
+    @Test fun seekConvertsTimelineTimeToSourceTimeForSpeedAdjustedClip() {
+        val clips = listOf(
+            clip(1L, 0L, 1000L).copy(speed = 2f),
+            clip(2L, 0L, 1500L).copy(speed = 0.5f)
+        )
+        assertEquals(1 to 500L, TimelineVisualEffects.resolveSeek(clips, 1250L))
+        assertEquals(1 to 1000L, TimelineVisualEffects.resolveSeek(clips, 2000L))
+    }
+
     private fun clip(id: Long, start: Long, end: Long) = ProjectClip(
         id, 1L, "content://test/$id", 0L, end - start, start, 1f, 1f, 0, 0L
     )
