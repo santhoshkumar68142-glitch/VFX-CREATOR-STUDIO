@@ -26,10 +26,14 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.vfxcreator.studio.data.ProjectClip
+import com.vfxcreator.studio.data.ProjectAudioClip
+import com.vfxcreator.studio.data.StudioTrack
+import com.vfxcreator.studio.data.TrackType
 import java.io.File
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 import java.io.FileInputStream
+import java.io.RandomAccessFile
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -47,8 +51,14 @@ class TimelineExportManager(
     private val mainHandler = Handler(Looper.getMainLooper())
     private var transformer: Transformer? = null
     private var outputFile: File? = null
+    private val auxiliaryFiles = mutableListOf<File>()
 
-    fun start(clips: List<ProjectClip>, effects: List<StudioEffect> = emptyList()) {
+    fun start(
+        clips: List<ProjectClip>,
+        effects: List<StudioEffect> = emptyList(),
+        audioClips: List<ProjectAudioClip> = emptyList(),
+        audioTracks: List<StudioTrack> = emptyList()
+    ) {
         if (transformer != null) {
             onError("A timeline export is already running.")
             return
@@ -102,8 +112,51 @@ class TimelineExportManager(
                     .build()
             }
 
-            val sequence = EditedMediaItemSequence(editedItems)
-            val composition = Composition.Builder(listOf(sequence)).build()
+            val sequences = mutableListOf(EditedMediaItemSequence(editedItems))
+            val activeAudioTrackIds = audioTracks
+                .filter { it.type == TrackType.AUDIO && !it.muted }
+                .map { it.id }
+                .toSet()
+            val silenceFiles = mutableMapOf<Long, File>()
+            audioClips
+                .filter { !it.muted && it.trackId in activeAudioTrackIds && it.volume > 0f }
+                .sortedBy { it.timelineStartMs }
+                .forEach { clip ->
+                    val sourceEnd = if (clip.sourceOutMs > clip.sourceInMs) {
+                        clip.sourceOutMs
+                    } else {
+                        readDuration(Uri.parse(clip.mediaUri))
+                    }
+                    require(sourceEnd > clip.sourceInMs) {
+                        "Audio clip ${clip.displayName} has an invalid duration or its media is unavailable."
+                    }
+                    val sequenceItems = mutableListOf<EditedMediaItem>()
+                    if (clip.timelineStartMs > 0L) {
+                        val silence = silenceFiles.getOrPut(clip.timelineStartMs) {
+                            createSilenceFile(clip.timelineStartMs)
+                        }
+                        sequenceItems += EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(silence))).build()
+                    }
+                    val audioClipping = MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(clip.sourceInMs)
+                        .setEndPositionMs(sourceEnd)
+                        .build()
+                    val audioItem = MediaItem.Builder()
+                        .setUri(Uri.parse(clip.mediaUri))
+                        .setClippingConfiguration(audioClipping)
+                        .build()
+                    val audioProcessors = if (clip.volume < 0.9999f) {
+                        listOf<AudioProcessor>(ConstantGainAudioProcessor(clip.volume))
+                    } else {
+                        emptyList()
+                    }
+                    sequenceItems += EditedMediaItem.Builder(audioItem)
+                        .setEffects(Effects(audioProcessors, emptyList()))
+                        .build()
+                    sequences += EditedMediaItemSequence.withAudioFrom(sequenceItems)
+                }
+
+            val composition = Composition.Builder(sequences).build()
             val file = File(context.cacheDir, "vfx_timeline_${System.currentTimeMillis()}.mp4")
             outputFile = file
 
@@ -124,6 +177,7 @@ class TimelineExportManager(
                             mainHandler.post {
                                 transformer = null
                                 outputFile = null
+                                deleteAuxiliaryFiles()
                                 onProgress(100)
                                 onCompleted(savedUri)
                             }
@@ -132,6 +186,7 @@ class TimelineExportManager(
                             mainHandler.post {
                                 transformer = null
                                 outputFile = null
+                                deleteAuxiliaryFiles()
                                 onError(error.localizedMessage ?: "Could not save the combined timeline.")
                             }
                         }
@@ -146,6 +201,7 @@ class TimelineExportManager(
                     outputFile?.delete()
                     outputFile = null
                     transformer = null
+                    deleteAuxiliaryFiles()
                     this@TimelineExportManager.onError(
                         exportException.localizedMessage ?: "Timeline export failed."
                     )
@@ -158,8 +214,55 @@ class TimelineExportManager(
             outputFile?.delete()
             outputFile = null
             transformer = null
+            deleteAuxiliaryFiles()
             onError(error.localizedMessage ?: "Could not start timeline export.")
         }
+    }
+
+    private fun createSilenceFile(durationMs: Long): File {
+        val sampleRate = 44_100L
+        val channels = 1
+        val bitsPerSample = 16
+        val frameCount = (durationMs.coerceAtLeast(0L) * sampleRate) / 1000L
+        val dataSize = frameCount * channels * (bitsPerSample / 8)
+        require(dataSize <= 0x7FFF_FFFFL) { "Audio timeline offset is too large to render." }
+
+        val file = File(context.cacheDir, "vfx_silence_${durationMs}_${System.nanoTime()}.wav")
+        RandomAccessFile(file, "rw").use { output ->
+            fun writeAscii(value: String) = output.write(value.toByteArray(Charsets.US_ASCII))
+            fun writeIntLe(value: Long) {
+                output.write(value.toInt() and 0xFF)
+                output.write((value shr 8).toInt() and 0xFF)
+                output.write((value shr 16).toInt() and 0xFF)
+                output.write((value shr 24).toInt() and 0xFF)
+            }
+            fun writeShortLe(value: Int) {
+                output.write(value and 0xFF)
+                output.write((value shr 8) and 0xFF)
+            }
+
+            writeAscii("RIFF")
+            writeIntLe(36L + dataSize)
+            writeAscii("WAVE")
+            writeAscii("fmt ")
+            writeIntLe(16L)
+            writeShortLe(1)
+            writeShortLe(channels)
+            writeIntLe(sampleRate)
+            writeIntLe(sampleRate * channels * bitsPerSample / 8)
+            writeShortLe(channels * bitsPerSample / 8)
+            writeShortLe(bitsPerSample)
+            writeAscii("data")
+            writeIntLe(dataSize)
+            output.setLength(44L + dataSize)
+        }
+        auxiliaryFiles += file
+        return file
+    }
+
+    private fun deleteAuxiliaryFiles() {
+        auxiliaryFiles.forEach { it.delete() }
+        auxiliaryFiles.clear()
     }
 
     private fun readDuration(uri: Uri): Long {
@@ -222,6 +325,7 @@ class TimelineExportManager(
         transformer = null
         outputFile?.delete()
         outputFile = null
+        deleteAuxiliaryFiles()
     }
 
     fun close() {
