@@ -542,7 +542,17 @@ private fun ClipTimelinePanel(
         }
     }
 
-    LaunchedEffect(projectId) { refresh() }
+    LaunchedEffect(projectId) {
+        while (true) {
+            val updated = withContext(Dispatchers.IO) { database.getClips(projectId) }
+            clips.clear()
+            clips.addAll(updated)
+            if (selectedClipId == null || updated.none { it.id == selectedClipId }) {
+                selectedClipId = updated.firstOrNull()?.id
+            }
+            delay(1200)
+        }
+    }
 
     val selectedIndex = clips.indexOfFirst { it.id == selectedClipId }
     val selectedClip = clips.getOrNull(selectedIndex)
