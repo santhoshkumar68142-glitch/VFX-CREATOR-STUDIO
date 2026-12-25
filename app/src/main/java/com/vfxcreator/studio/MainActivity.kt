@@ -423,7 +423,6 @@ private fun WorkspaceCard(workspace: Workspace, selected: Boolean, onClick: () -
     }
 }
 
-@Composable
 @OptIn(UnstableApi::class)
 @Composable
 private fun ClipTrimPanel(
