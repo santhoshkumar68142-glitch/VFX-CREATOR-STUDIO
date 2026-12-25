@@ -197,6 +197,145 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         return clips
     }
 
+    fun createTrack(projectId: Long, name: String, type: TrackType): Long {
+        val index = readableDatabase.rawQuery(
+            "SELECT COALESCE(MAX(track_index), -1) + 1 FROM studio_tracks WHERE project_id = ?",
+            arrayOf(projectId.toString())
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
+        val values = ContentValues().apply {
+            put("project_id", projectId)
+            put("name", name.trim().ifBlank { type.name })
+            put("track_type", type.name)
+            put("track_index", index)
+        }
+        return writableDatabase.insertOrThrow("studio_tracks", null, values)
+    }
+
+    fun getTracks(projectId: Long): List<StudioTrack> {
+        val result = mutableListOf<StudioTrack>()
+        readableDatabase.query(
+            "studio_tracks",
+            arrayOf("id", "project_id", "name", "track_type", "track_index", "is_muted", "is_hidden", "is_locked"),
+            "project_id = ?", arrayOf(projectId.toString()), null, null, "track_index ASC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val type = runCatching { TrackType.valueOf(cursor.getString(3)) }.getOrDefault(TrackType.VIDEO)
+                result += StudioTrack(cursor.getLong(0), cursor.getLong(1), cursor.getString(2), type,
+                    cursor.getInt(4), cursor.getInt(5) != 0, cursor.getInt(6) != 0, cursor.getInt(7) != 0)
+            }
+        }
+        return result
+    }
+
+    fun updateTrackState(trackId: Long, muted: Boolean, hidden: Boolean, locked: Boolean): Boolean {
+        val values = ContentValues().apply {
+            put("is_muted", if (muted) 1 else 0)
+            put("is_hidden", if (hidden) 1 else 0)
+            put("is_locked", if (locked) 1 else 0)
+        }
+        return writableDatabase.update("studio_tracks", values, "id = ?", arrayOf(trackId.toString())) > 0
+    }
+
+    fun createLayer(projectId: Long, trackId: Long, type: LayerType, name: String,
+                    payloadJson: String = "{}", startMs: Long = 0L, durationMs: Long = 0L): Long {
+        require(startMs >= 0L && durationMs >= 0L)
+        val values = ContentValues().apply {
+            put("project_id", projectId)
+            put("track_id", trackId)
+            put("layer_type", type.name)
+            put("name", name.trim().ifBlank { type.name })
+            put("payload_json", payloadJson)
+            put("start_ms", startMs)
+            put("duration_ms", durationMs)
+        }
+        return writableDatabase.insertOrThrow("studio_layers", null, values)
+    }
+
+    fun getLayers(projectId: Long): List<StudioLayer> {
+        val result = mutableListOf<StudioLayer>()
+        readableDatabase.query(
+            "studio_layers",
+            arrayOf("id", "project_id", "track_id", "layer_type", "name", "payload_json", "start_ms", "duration_ms"),
+            "project_id = ?", arrayOf(projectId.toString()), null, null, "start_ms ASC, id ASC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val type = runCatching { LayerType.valueOf(cursor.getString(3)) }.getOrDefault(LayerType.VIDEO)
+                result += StudioLayer(cursor.getLong(0), cursor.getLong(1), cursor.getLong(2), type,
+                    cursor.getString(4), cursor.getString(5), cursor.getLong(6), cursor.getLong(7))
+            }
+        }
+        return result
+    }
+
+    fun saveKeyframe(projectId: Long, layerId: Long, property: String, timeMs: Long,
+                     value: Float, interpolation: InterpolationType = InterpolationType.LINEAR): Long {
+        require(property.isNotBlank() && timeMs >= 0L && value.isFinite())
+        val db = writableDatabase
+        val values = ContentValues().apply {
+            put("project_id", projectId)
+            put("layer_id", layerId)
+            put("property", property)
+            put("time_ms", timeMs)
+            put("value", value)
+            put("interpolation", interpolation.name)
+        }
+        val existingId = db.rawQuery(
+            "SELECT id FROM studio_keyframes WHERE layer_id = ? AND property = ? AND time_ms = ? LIMIT 1",
+            arrayOf(layerId.toString(), property, timeMs.toString())
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+        return if (existingId != null) {
+            db.update("studio_keyframes", values, "id = ?", arrayOf(existingId.toString()))
+            existingId
+        } else db.insertOrThrow("studio_keyframes", null, values)
+    }
+
+    fun getKeyframes(layerId: Long, property: String): List<StudioKeyframe> {
+        val result = mutableListOf<StudioKeyframe>()
+        readableDatabase.query(
+            "studio_keyframes",
+            arrayOf("id", "project_id", "layer_id", "property", "time_ms", "value", "interpolation"),
+            "layer_id = ? AND property = ?", arrayOf(layerId.toString(), property), null, null, "time_ms ASC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val interpolation = runCatching { InterpolationType.valueOf(cursor.getString(6)) }
+                    .getOrDefault(InterpolationType.LINEAR)
+                result += StudioKeyframe(cursor.getLong(0), cursor.getLong(1), cursor.getLong(2),
+                    cursor.getString(3), cursor.getLong(4), cursor.getFloat(5), interpolation)
+            }
+        }
+        return result
+    }
+
+    fun createEffect(projectId: Long, layerId: Long?, type: String, parametersJson: String = "{}",
+                     order: Int = 0): Long {
+        require(type.isNotBlank())
+        val values = ContentValues().apply {
+            put("project_id", projectId)
+            if (layerId == null) putNull("layer_id") else put("layer_id", layerId)
+            put("effect_type", type)
+            put("parameters_json", parametersJson)
+            put("is_enabled", 1)
+            put("order_index", order.coerceAtLeast(0))
+        }
+        return writableDatabase.insertOrThrow("studio_effects", null, values)
+    }
+
+    fun getEffects(projectId: Long): List<StudioEffect> {
+        val result = mutableListOf<StudioEffect>()
+        readableDatabase.query(
+            "studio_effects",
+            arrayOf("id", "project_id", "layer_id", "effect_type", "parameters_json", "is_enabled", "order_index"),
+            "project_id = ?", arrayOf(projectId.toString()), null, null, "order_index ASC, id ASC"
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                result += StudioEffect(cursor.getLong(0), cursor.getLong(1),
+                    if (cursor.isNull(2)) null else cursor.getLong(2), cursor.getString(3),
+                    cursor.getString(4), cursor.getInt(5) != 0, cursor.getInt(6))
+            }
+        }
+        return result
+    }
+
     fun createProject(name: String): Long {
         val now = System.currentTimeMillis()
         val values = ContentValues().apply {
