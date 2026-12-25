@@ -375,8 +375,14 @@ private fun EditorScreen(
     val timelineClips = remember(project.id) { mutableStateListOf<ProjectClip>() }
     var savedVisualEffects by remember(project.id) { mutableStateOf(emptyList<StudioEffect>()) }
 
-    LaunchedEffect(project.id) {
+    LaunchedEffect(project.id, player) {
         savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) }
+        val savedFilter = savedVisualEffects.firstOrNull {
+            it.enabled && it.type == TimelineVisualEffects.GLOBAL_FILTER_KEY
+        }?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
+        if (savedFilter != null) {
+            player?.setVideoEffects(TimelineVisualEffects.buildVideoEffects(savedFilter.first, savedFilter.second))
+        }
         timelineClips.clear()
         timelineClips.addAll(withContext(Dispatchers.IO) { database.getClips(project.id).sortedBy { it.timelineStartMs } })
     }
