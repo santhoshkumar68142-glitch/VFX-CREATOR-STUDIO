@@ -1,6 +1,7 @@
 package com.vfxcreator.studio
 
 import android.net.Uri
+import android.media.MediaMetadataRetriever
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -125,7 +126,8 @@ private fun VfxCreatorHome(database: ProjectDatabase) {
             }
             scope.launch {
                 try {
-                    withContext(Dispatchers.IO) { database.updateProjectMedia(project.id, uri.toString()) }
+                    val duration = withContext(Dispatchers.IO) { readVideoDurationMs(context, uri) }
+                    withContext(Dispatchers.IO) { database.updateProjectMedia(project.id, uri.toString(), duration) }
                     val refreshed = withContext(Dispatchers.IO) { database.getProjects() }
                     projects.clear()
                     projects.addAll(refreshed)
@@ -133,6 +135,28 @@ private fun VfxCreatorHome(database: ProjectDatabase) {
                     message = "Video added to project."
                 } catch (error: Exception) {
                     message = "Could not save video: ${error.localizedMessage ?: "unknown error"}"
+                }
+            }
+        }
+    }
+
+    val additionalVideoPicker = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        val project = activeProject
+        if (uri != null && project != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) {
+                // Temporary URI grants remain usable for this session.
+            }
+            scope.launch {
+                try {
+                    val duration = withContext(Dispatchers.IO) { readVideoDurationMs(context, uri) }
+                    withContext(Dispatchers.IO) { database.appendClip(project.id, uri.toString(), duration) }
+                    message = "Additional video clip added to timeline."
+                } catch (error: Exception) {
+                    message = "Could not add clip: ${error.localizedMessage ?: "unknown error"}"
                 }
             }
         }
@@ -229,6 +253,9 @@ private fun VfxCreatorHome(database: ProjectDatabase) {
             onImportVideo = {
                 videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
             },
+            onAddVideo = {
+                additionalVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+            },
             onSaveTrim = { startMs, endMs ->
                 scope.launch {
                     try {
@@ -306,16 +333,22 @@ private fun EditorScreen(
     database: ProjectDatabase,
     onBack: () -> Unit,
     onImportVideo: () -> Unit,
+    onAddVideo: () -> Unit,
     onSaveTrim: (Long, Long) -> Unit
 ) {
     val context = LocalContext.current
-    val videoUri = project.mediaUri?.let(Uri::parse)
+    var selectedClipUri by remember(project.id) { mutableStateOf(project.mediaUri) }
+    var selectedClipStartMs by remember(project.id) { mutableStateOf(0L) }
+    val videoUri = selectedClipUri?.let(Uri::parse)
     val player = remember(videoUri) {
         if (videoUri == null) null else ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(videoUri))
             prepare()
             playWhenReady = false
         }
+    }
+    LaunchedEffect(player, selectedClipStartMs) {
+        if (player != null && selectedClipStartMs > 0L) player.seekTo(selectedClipStartMs)
     }
     DisposableEffect(player) {
         onDispose { player?.release() }
@@ -449,6 +482,9 @@ private fun EditorScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = StudioAccent),
                 shape = RoundedCornerShape(12.dp)
             ) { Text(if (videoUri == null) "＋  Import Video" else "＋  Replace Video") }
+            OutlinedButton(onClick = onAddVideo, modifier = Modifier.fillMaxWidth()) {
+                Text("＋  ADD ANOTHER VIDEO CLIP")
+            }
             Text("TIMELINE", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             if (videoUri != null) {
                 ClipTimelinePanel(
@@ -456,7 +492,11 @@ private fun EditorScreen(
                     projectId = project.id,
                     player = player,
                     playheadMs = playheadMs,
-                    durationMs = durationMs
+                    durationMs = durationMs,
+                    onSelectClip = { clip ->
+                        selectedClipUri = clip.mediaUri
+                        selectedClipStartMs = clip.sourceInMs
+                    }
                 )
                 ClipTrimPanel(
                     videoUri = videoUri,
@@ -483,7 +523,8 @@ private fun ClipTimelinePanel(
     projectId: Long,
     player: ExoPlayer?,
     playheadMs: Long,
-    durationMs: Long
+    durationMs: Long,
+    onSelectClip: (ProjectClip) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val clips = remember(projectId) { mutableStateListOf<ProjectClip>() }
@@ -520,7 +561,10 @@ private fun ClipTimelinePanel(
                     Column(
                         Modifier.fillMaxWidth()
                             .background(if (isSelected) Color(0xFF44336F) else Color(0xFF20283A), RoundedCornerShape(8.dp))
-                            .clickable { selectedClipId = clip.id }
+                            .clickable {
+                                selectedClipId = clip.id
+                                onSelectClip(clip)
+                            }
                             .padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
@@ -778,6 +822,16 @@ private fun ClipTrimPanel(
             Text(status, color = StudioMuted, fontSize = 11.sp)
             Text("Exports the selected range as an MP4 into your Movies/VFX Creator Studio gallery folder.", color = StudioMuted, fontSize = 10.sp, lineHeight = 15.sp)
         }
+    }
+}
+
+private fun readVideoDurationMs(context: android.content.Context, uri: Uri): Long {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(context, uri)
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+    } finally {
+        retriever.release()
     }
 }
 
