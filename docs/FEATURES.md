@@ -172,4 +172,5 @@ A feature is marked complete only after editor preview, saved-project reload and
 - Audio clips have independent timeline positions and can overlap across multiple audio tracks.
 - The editor can create/select audio tracks, move clips between tracks, adjust clip timeline position and gain, mute clips, and delete clips.
 - Audio clip metadata survives project reload and is covered by timeline-engine unit tests for overlap, active ranges, gain/mute behavior and position bounds.
-- Limitation: imported audio is currently managed as editable timeline data; synchronized live playback/mixing with the video preview, waveform rendering, source trim handles, fades, and final MP4 audio composition are not yet connected. Do not treat this milestone as a completed audio mixer.
+- Full timeline MP4 export now adds each enabled audio clip as an audio-only Media3 composition sequence, with generated leading silence to preserve its timeline start, source IN/OUT clipping, and per-clip gain. Muted clips and muted audio tracks are excluded.
+- Limitation: synchronized live multi-track preview mixing, waveform rendering, source trim handles, fades, and track-level gain/pan remain pending. Crossfades are not supported by the current Media3 composition pipeline. Real-device export validation is still required.
