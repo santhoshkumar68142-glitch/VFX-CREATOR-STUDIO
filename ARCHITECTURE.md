@@ -405,3 +405,30 @@ The official development order is:
 6. APK build and release
 
 Project principle: Build a genuinely functional professional creative studio progressively, with a reliable foundation before adding advanced capabilities.
+
+
+15. Expanded Editing Domain Modules
+
+The current source tree now includes:
+- data/StudioTimelineModels.kt: track, layer, keyframe, effect, transform, color, chroma-key and audio-mix models.
+- data/StudioRenderModels.kt: export profile and render progress models with input validation.
+- engine/TimelineEngine.kt: ordered clip playback plans, speed-aware timeline duration and keyframe interpolation.
+- engine/AudioEnvelope.kt: deterministic gain envelope calculations for mute and fades.
+- engine/TransitionSpec.kt: validated transition definitions.
+- engine/EffectCatalog.kt: stable effect identifiers for saved project compatibility.
+- vfx/VfxModels.kt: mask, tracking and particle configuration models.
+- threeD/SceneModels.kt: basic 3D object, transform, light and camera scene models.
+
+The SQLite schema is version 5 and stores tracks, layers, keyframes and effect-stack entries. The editor exposes track creation and mute state. These additions are persistence and domain foundations; they do not by themselves provide a GPU compositor, audio mixer, 3D renderer, AI inference runtime or physics solver.
+
+16. End-to-End Feature Acceptance
+
+Every new editing operation must be connected through this path before it is described as complete:
+1. User control creates or updates a domain object.
+2. The database persists the change.
+3. Preview renderer consumes the same operation.
+4. Export renderer applies the equivalent operation.
+5. Project reopen restores the operation.
+6. Unit, integration and on-device tests verify the result.
+
+The project should not label a feature as finished when only its data model or UI control exists.
