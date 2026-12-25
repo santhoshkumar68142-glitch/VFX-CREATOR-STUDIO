@@ -12,7 +12,7 @@ import android.provider.MediaStore
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.AudioProcessor
-import androidx.media3.common.audio.GainProcessor
+import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
@@ -27,6 +27,8 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.vfxcreator.studio.data.ProjectClip
 import java.io.File
+import java.nio.ByteBuffer
+import kotlin.math.roundToInt
 import java.io.FileInputStream
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -92,10 +94,7 @@ class TimelineExportManager(
                 }
                 val volume = clip.volume.coerceIn(0f, 1f)
                 if (volume < 0.9999f) {
-                    audioProcessors += GainProcessor(object : GainProcessor.GainProvider {
-                        override fun getGainFactorAtSamplePosition(samplePosition: Long, sampleRate: Int): Float = volume
-                        override fun isUnityUntil(samplePosition: Long, sampleRate: Int): Long = C.TIME_UNSET
-                    })
+                    audioProcessors += ConstantGainAudioProcessor(volume)
                 }
                 clipVideoEffects += videoEffects
                 EditedMediaItem.Builder(mediaItem)
@@ -228,5 +227,40 @@ class TimelineExportManager(
     fun close() {
         cancel()
         worker.shutdown()
+    }
+}
+
+
+/** Applies a constant per-clip gain to decoded PCM audio during Transformer export. */
+private class ConstantGainAudioProcessor(private val gain: Float) : BaseAudioProcessor() {
+    private val safeGain = gain.coerceIn(0f, 1f)
+
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT &&
+            inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT
+        ) {
+            throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
+        }
+        return inputAudioFormat
+    }
+
+    override fun queueInput(inputBuffer: ByteBuffer) {
+        val output = replaceOutputBuffer(inputBuffer.remaining())
+        when (inputAudioFormat.encoding) {
+            C.ENCODING_PCM_16BIT -> {
+                while (inputBuffer.remaining() >= 2) {
+                    val sample = inputBuffer.short.toInt()
+                    output.putShort((sample * safeGain).roundToInt()
+                        .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+                }
+            }
+            C.ENCODING_PCM_FLOAT -> {
+                while (inputBuffer.remaining() >= 4) {
+                    val sample = inputBuffer.float
+                    output.putFloat((sample * safeGain).coerceIn(-1f, 1f))
+                }
+            }
+        }
+        output.flip()
     }
 }
