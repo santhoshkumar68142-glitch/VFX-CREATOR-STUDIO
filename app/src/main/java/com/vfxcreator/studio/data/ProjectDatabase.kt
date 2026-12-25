@@ -197,6 +197,40 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         return clips
     }
 
+    fun ensureDefaultTracks(projectId: Long) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val count = db.rawQuery(
+                "SELECT COUNT(*) FROM studio_tracks WHERE project_id = ?",
+                arrayOf(projectId.toString())
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
+            if (count == 0) {
+                listOf(TrackType.VIDEO, TrackType.AUDIO).forEachIndexed { index, type ->
+                    val values = ContentValues().apply {
+                        put("project_id", projectId)
+                        put("name", if (type == TrackType.VIDEO) "Video 1" else "Audio 1")
+                        put("track_type", type.name)
+                        put("track_index", index)
+                    }
+                    db.insertOrThrow("studio_tracks", null, values)
+                }
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    fun moveClipToTrack(projectId: Long, clipId: Long, trackIndex: Int): Boolean {
+        if (trackIndex < 0) return false
+        val values = ContentValues().apply { put(CLIP_TRACK_INDEX, trackIndex) }
+        return writableDatabase.update(
+            TABLE_CLIPS, values, "$CLIP_ID = ? AND $CLIP_PROJECT_ID = ?",
+            arrayOf(clipId.toString(), projectId.toString())
+        ) > 0
+    }
+
     fun createTrack(projectId: Long, name: String, type: TrackType): Long {
         val index = readableDatabase.rawQuery(
             "SELECT COALESCE(MAX(track_index), -1) + 1 FROM studio_tracks WHERE project_id = ?",
