@@ -314,3 +314,49 @@ private class ConstantGainAudioProcessor(private val gain: Float) : BaseAudioPro
         output.flip()
     }
 }
+
+
+/** Applies clip gain and fade envelopes to decoded PCM samples during MP4 export. */
+private class FadeEnvelopeAudioProcessor(
+    private val durationMs: Long,
+    private val settings: AudioMixSettings
+) : BaseAudioProcessor() {
+    private var processedFrames = 0L
+
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        if ((inputAudioFormat.encoding != C.ENCODING_PCM_16BIT &&
+                inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT) ||
+            inputAudioFormat.sampleRate <= 0 || inputAudioFormat.channelCount <= 0
+        ) {
+            throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
+        }
+        processedFrames = 0L
+        return inputAudioFormat
+    }
+
+    override fun queueInput(inputBuffer: ByteBuffer) {
+        val channels = inputAudioFormat.channelCount
+        val frameBytes = (if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) 2 else 4) * channels
+        val completeBytes = inputBuffer.remaining() / frameBytes * frameBytes
+        val output = replaceOutputBuffer(completeBytes)
+        while (inputBuffer.remaining() >= frameBytes) {
+            val timeMs = processedFrames * 1000L / inputAudioFormat.sampleRate
+            val gain = AudioEnvelope.gainAt(timeMs, durationMs, settings)
+            repeat(channels) {
+                when (inputAudioFormat.encoding) {
+                    C.ENCODING_PCM_16BIT -> {
+                        val sample = inputBuffer.short.toInt()
+                        output.putShort((sample * gain).roundToInt()
+                            .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+                    }
+                    C.ENCODING_PCM_FLOAT -> {
+                        val sample = inputBuffer.float
+                        output.putFloat((sample * gain).coerceIn(-1f, 1f))
+                    }
+                }
+            }
+            processedFrames++
+        }
+        output.flip()
+    }
+}
