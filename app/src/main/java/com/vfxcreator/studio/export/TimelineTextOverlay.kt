@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.text.Spannable
 import android.text.SpannableString
 import android.text.style.AbsoluteSizeSpan
+import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import androidx.media3.common.OverlaySettings
 import androidx.media3.common.util.UnstableApi
@@ -45,6 +46,12 @@ class TimelineTextOverlay(
             )
             value.setSpan(
                 AbsoluteSizeSpan(textSizePx),
+                0,
+                value.length,
+                Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            value.setSpan(
+                BackgroundColorSpan(Color.argb(153, 0, 0, 0)),
                 0,
                 value.length,
                 Spannable.SPAN_EXCLUSIVE_EXCLUSIVE
