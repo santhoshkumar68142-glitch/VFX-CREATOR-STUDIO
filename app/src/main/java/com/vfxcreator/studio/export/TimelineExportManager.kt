@@ -157,8 +157,11 @@ class TimelineExportManager(
                     .filter { it.enabled }
                     .mapNotNull { TimelineVisualEffects.parseTransition(it) }
                     .filter { transition ->
-                        transition.type == com.vfxcreator.studio.engine.TimelineTransitionType.FADE_BLACK &&
-                            (transition.fromClipId == clip.id || transition.toClipId == clip.id)
+                        transition.type in setOf(
+                            com.vfxcreator.studio.engine.TimelineTransitionType.FADE_BLACK,
+                            com.vfxcreator.studio.engine.TimelineTransitionType.CROSS_DISSOLVE,
+                            com.vfxcreator.studio.engine.TimelineTransitionType.WIPE_LEFT
+                        ) && (transition.fromClipId == clip.id || transition.toClipId == clip.id)
                     }
                     .forEach { transition ->
                         val fromClip = clips.firstOrNull { it.id == transition.fromClipId }
