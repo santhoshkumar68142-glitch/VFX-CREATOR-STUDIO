@@ -45,6 +45,8 @@ import com.vfxcreator.studio.engine.AudioTrackEngine
 import com.vfxcreator.studio.vfx.ChromaKeyEffect
 import com.vfxcreator.studio.vfx.ParticleOverlay
 import com.vfxcreator.studio.vfx.ParticleSettings
+import com.vfxcreator.studio.vfx.MaskEffect
+import com.vfxcreator.studio.vfx.MaskEffectSettings
 import java.io.File
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
@@ -97,7 +99,10 @@ class TimelineExportManager(
                 ?: emptyList()
             val chromaKey = effects.firstOrNull { it.enabled && it.type == "global_chroma_key" }
                 ?.let { ChromaKeyEffect.parseSettings(it.parametersJson) }
-            val videoEffects = filterEffects + gradeEffects + listOfNotNull(chromaKey)
+            val mask = effects.firstOrNull { it.enabled && it.type == "global_mask" }
+                ?.let { MaskEffectSettings.parse(it.parametersJson) }
+                ?.let { MaskEffect(it) }
+            val videoEffects = filterEffects + gradeEffects + listOfNotNull(chromaKey, mask)
             val editedItems = clips.sortedBy { it.timelineStartMs }.map { clip ->
                 val sourceEnd = if (clip.sourceOutMs > clip.sourceInMs) {
                     clip.sourceOutMs
