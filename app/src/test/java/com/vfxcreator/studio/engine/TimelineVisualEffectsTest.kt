@@ -3,7 +3,6 @@ package com.vfxcreator.studio.engine
 import com.vfxcreator.studio.data.ProjectClip
 import com.vfxcreator.studio.data.StudioEffect
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -35,10 +34,10 @@ class TimelineVisualEffectsTest {
         assertEquals(0f, TimelineVisualEffects.blackOverlayAlpha(1600L, 1000L, 600L), 0.0001f)
     }
 
-    @Test fun seekMapsGlobalTimeToPlaylistItemAndLocalTime() {
+    @Test fun seekUsesAbsoluteTimelinePositionsAndSourceTime() {
         val clips = listOf(clip(1L, 0L, 1000L), clip(2L, 1000L, 2500L))
         assertEquals(1 to 250L, TimelineVisualEffects.resolveSeek(clips, 1250L))
-        assertEquals(1 to 1500L, TimelineVisualEffects.resolveSeek(clips, 2500L))
+        assertNull(TimelineVisualEffects.resolveSeek(clips, 2500L))
         assertNull(TimelineVisualEffects.resolveSeek(emptyList(), 0L))
     }
 
@@ -49,6 +48,23 @@ class TimelineVisualEffectsTest {
         )
         assertEquals(1 to 375L, TimelineVisualEffects.resolveSeek(clips, 1250L))
         assertEquals(1 to 750L, TimelineVisualEffects.resolveSeek(clips, 2000L))
+    }
+
+    @Test fun seekPreservesGapsInsteadOfConcatenatingClips() {
+        val clips = listOf(clip(1L, 0L, 1000L), clip(2L, 1500L, 2500L))
+        assertNull(TimelineVisualEffects.resolveSeek(clips, 1250L))
+        assertEquals(1 to 250L, TimelineVisualEffects.resolveSeek(clips, 1750L))
+    }
+
+    @Test fun seekAddsSourceInOffset() {
+        val clip = clip(7L, 2000L, 3000L).copy(sourceInMs = 300L, sourceOutMs = 1300L, speed = 2f)
+        assertEquals(0 to 800L, TimelineVisualEffects.resolveSeek(listOf(clip), 2250L))
+    }
+
+    @Test fun upperTrackWinsWhenClipsOverlap() {
+        val lower = clip(1L, 0L, 2000L).copy(trackIndex = 0)
+        val upper = clip(2L, 500L, 1500L).copy(trackIndex = 1)
+        assertEquals(1 to 250L, TimelineVisualEffects.resolveSeek(listOf(lower, upper), 750L))
     }
 
     private fun clip(id: Long, start: Long, end: Long) = ProjectClip(
