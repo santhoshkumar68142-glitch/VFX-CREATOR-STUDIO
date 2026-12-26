@@ -15,7 +15,7 @@ import kotlin.math.min
 
 enum class ParticleStyle { SPARKS, SNOW, BUBBLES, CONFETTI }
 
-data class ParticleSettings(
+data class ParticleOverlaySettings(
     val emissionRate: Int = 35,
     val particleSize: Float = 5f,
     val lifetimeMs: Long = 1600L,
@@ -35,7 +35,7 @@ data class ParticleSettings(
     }
 
     companion object {
-        fun parse(value: String): ParticleSettings? {
+        fun parse(value: String): ParticleOverlaySettings? {
             val parts = value.split("|")
             val rate = parts.getOrNull(0)?.toIntOrNull() ?: return null
             val size = parts.getOrNull(1)?.toFloatOrNull() ?: return null
@@ -43,7 +43,7 @@ data class ParticleSettings(
             val gravity = parts.getOrNull(3)?.toFloatOrNull() ?: return null
             val style = runCatching { ParticleStyle.valueOf(parts.getOrNull(4) ?: "") }.getOrNull()
                 ?: return null
-            return ParticleSettings(rate, size, lifetime, gravity, style).normalized()
+            return ParticleOverlaySettings(rate, size, lifetime, gravity, style).normalized()
         }
     }
 }
@@ -51,7 +51,7 @@ data class ParticleSettings(
 /** Draws a deterministic, time-based particle layer into the exported video frames. */
 @UnstableApi
 class ParticleOverlay(
-    settings: ParticleSettings,
+    settings: ParticleOverlaySettings,
     private val timelineOffsetMs: Long
 ) : BitmapOverlay() {
     private val config = settings.normalized()
