@@ -851,18 +851,34 @@ private fun TrackManagerPanel(database: ProjectDatabase, projectId: Long) {
                         Text(track.name, color = StudioText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         Text("TRACK ${track.index + 1} • ${track.type.name}", color = StudioMuted, fontSize = 9.sp)
                     }
-                    Text(
-                        if (track.muted) "MUTED" else "ACTIVE",
-                        color = if (track.muted) Color(0xFFFCA5A5) else Color(0xFF86EFAC),
-                        fontSize = 9.sp,
-                        modifier = Modifier.clickable {
-                            scope.launch {
-                                withContext(Dispatchers.IO) {
-                                    database.updateTrackState(track.id, !track.muted, track.hidden, track.locked)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (track.muted) "MUTED" else "SOUND",
+                            color = if (track.muted) Color(0xFFFCA5A5) else Color(0xFF86EFAC),
+                            fontSize = 9.sp,
+                            modifier = Modifier.clickable {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        database.updateTrackState(track.id, !track.muted, track.hidden, track.locked)
+                                    }
+                                    refreshTracks()
                                 }
-                                refreshTracks()
-                            }
-                        }.padding(6.dp)
+                            }.padding(6.dp)
+                        )
+                        Text(
+                            if (track.hidden) "HIDDEN" else "VISIBLE",
+                            color = if (track.hidden) Color(0xFFFCA5A5) else Color(0xFF86EFAC),
+                            fontSize = 9.sp,
+                            modifier = Modifier.clickable {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        database.updateTrackState(track.id, track.muted, !track.hidden, track.locked)
+                                    }
+                                    refreshTracks()
+                                    status = if (track.hidden) "Track made visible." else "Track hidden from preview/export."
+                                }
+                            }.padding(6.dp)
+                        )
                     )
                 }
             }
@@ -901,7 +917,7 @@ private fun TrackManagerPanel(database: ProjectDatabase, projectId: Long) {
                 }
             }
             Text(status, color = StudioMuted, fontSize = 9.sp)
-            Text("Tracks and mute state are saved. Layer compositing and clip routing are still under development.", color = StudioMuted, fontSize = 9.sp)
+            Text("Mute and visibility are saved. Hidden video tracks and hidden text/graphics layers are excluded from timeline MP4 export.", color = StudioMuted, fontSize = 9.sp)
         }
     }
 }
