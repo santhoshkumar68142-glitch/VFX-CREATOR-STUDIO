@@ -375,17 +375,22 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val count = db.rawQuery(
-                "SELECT COUNT(*) FROM studio_tracks WHERE project_id = ?",
+            var nextIndex = db.rawQuery(
+                "SELECT COALESCE(MAX(track_index), -1) + 1 FROM studio_tracks WHERE project_id = ?",
                 arrayOf(projectId.toString())
             ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
-            if (count == 0) {
-                listOf(TrackType.VIDEO, TrackType.AUDIO).forEachIndexed { index, type ->
+
+            listOf(TrackType.VIDEO, TrackType.AUDIO).forEach { type ->
+                val exists = db.rawQuery(
+                    "SELECT COUNT(*) FROM studio_tracks WHERE project_id = ? AND track_type = ?",
+                    arrayOf(projectId.toString(), type.name)
+                ).use { cursor -> cursor.moveToFirst() && cursor.getInt(0) > 0 }
+                if (!exists) {
                     val values = ContentValues().apply {
                         put("project_id", projectId)
                         put("name", if (type == TrackType.VIDEO) "Video 1" else "Audio 1")
                         put("track_type", type.name)
-                        put("track_index", index)
+                        put("track_index", nextIndex++)
                     }
                     db.insertOrThrow("studio_tracks", null, values)
                 }
