@@ -69,6 +69,20 @@ class AudioTrackEngineTest {
         assertEquals(600_000L, AudioTrackEngine.clampTimelinePosition(900_000L))
     }
 
+    @Test fun previewAudibilityMatchesMutedAndHiddenTrackRules() {
+        val audibleTrack = StudioTrack(1L, 1L, "Audio 1", TrackType.AUDIO, 0, muted = false, hidden = false)
+        val mutedTrack = audibleTrack.copy(muted = true)
+        val hiddenTrack = audibleTrack.copy(hidden = true)
+        val clip = clip(1, 1, 0, 3000)
+
+        assertTrue(AudioTrackEngine.isAudible(clip, audibleTrack))
+        assertTrue(!AudioTrackEngine.isAudible(clip, mutedTrack))
+        assertTrue(!AudioTrackEngine.isAudible(clip, hiddenTrack))
+        assertTrue(!AudioTrackEngine.isAudible(clip.copy(muted = true), audibleTrack))
+        assertTrue(!AudioTrackEngine.isAudible(clip.copy(volume = 0f), audibleTrack))
+        assertTrue(!AudioTrackEngine.isAudible(clip, null))
+    }
+
     @Test fun exportableClipsExcludeMutedClipsAndMutedOrHiddenTracks() {
         val tracks = listOf(
             StudioTrack(1L, 1L, "Audio 1", TrackType.AUDIO, 0, muted = false, hidden = false),
