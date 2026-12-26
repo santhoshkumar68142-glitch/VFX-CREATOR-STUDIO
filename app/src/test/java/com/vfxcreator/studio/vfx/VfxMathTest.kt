@@ -19,6 +19,28 @@ class VfxMathTest {
     }
 
     @Test
+    fun chromaKeySoftnessHasSmoothMidpoint() {
+        val settings = ChromaKeySettings(enabled = true, threshold = 0f, softness = 0.5f)
+        val alpha = ChromaKeyMath.retainAlpha(0.25f, 0f, 0f, 0f, 0f, 0f, settings)
+        assertEquals(0.5f, alpha, 0.01f)
+    }
+
+    @Test
+    fun greenSpillIsReducedWithoutChangingOtherChannels() {
+        val input = RgbColor(0.2f, 0.8f, 0.3f)
+        val output = ChromaKeyMath.suppressSpill(input, 0f, 1f, 0f, 1f)
+        assertEquals(0.3f, output.green, 0.0001f)
+        assertEquals(input.red, output.red, 0.0001f)
+        assertEquals(input.blue, output.blue, 0.0001f)
+    }
+
+    @Test
+    fun zeroSpillStrengthPreservesPixel() {
+        val input = RgbColor(0.2f, 0.8f, 0.3f)
+        assertEquals(input, ChromaKeyMath.suppressSpill(input, 0f, 1f, 0f, 0f))
+    }
+
+    @Test
     fun maskContainsItsCenter() {
         assertTrue(MaskMath.contains(0.5f, 0.5f, MaskSettings()))
     }
