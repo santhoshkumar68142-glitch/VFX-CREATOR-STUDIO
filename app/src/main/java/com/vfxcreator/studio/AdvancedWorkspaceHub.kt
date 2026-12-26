@@ -91,7 +91,7 @@ fun AdvancedWorkspaceHub() {
                     Text("Control model only: shader-based chroma compositing and multi-layer render output still require renderer integration.", color = Color(0xFFFBBF24), fontSize = 9.sp)
                 }
                 3 -> Text("3D scene model foundation exists. Real-time mesh viewport, import pipeline and GPU rendering are not connected yet.", color = Color(0xFFFBBF24), fontSize = 10.sp)
-                4 -> Text("Text and sticker preview plus keyframe editor are available. Animated overlay export is not connected yet.", color = Color(0xFFFBBF24), fontSize = 10.sp)
+                4 -> Text("Text and sticker preview plus keyframe editor are available. Saved overlays and keyframes are rendered into full timeline MP4 export.", color = Color(0xFFFBBF24), fontSize = 10.sp)
                 5 -> {
                     Text("Exposure ${exposure.format2()} • Contrast ${contrast.format2()} • Saturation ${saturation.format2()}", color = Color.White, fontSize = 10.sp)
                     Slider(value = exposure, onValueChange = { exposure = it }, valueRange = -4f..4f)
