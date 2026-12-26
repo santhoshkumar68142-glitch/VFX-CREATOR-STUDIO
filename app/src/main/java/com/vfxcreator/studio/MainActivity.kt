@@ -694,7 +694,25 @@ private fun EditorScreen(
             OutlinedButton(onClick = onAddVideo, modifier = Modifier.fillMaxWidth()) {
                 Text("＋  ADD ANOTHER VIDEO CLIP")
             }
-            AdvancedWorkspaceHub()
+            AdvancedWorkspaceHub(
+                database = database,
+                projectId = project.id,
+                onParticlesApplied = { settings ->
+                    val filter = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_FILTER_KEY }
+                        ?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
+                    val grade = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY }
+                        ?.let { TimelineVisualEffects.parseGradeFull(it.parametersJson) }
+                    val chroma = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_chroma_key" }
+                        ?.let { com.vfxcreator.studio.vfx.ChromaKeyEffect.parseSettings(it.parametersJson) }
+                    val filterEffects = filter?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) } ?: emptyList()
+                    val gradeEffects = grade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second, it.third) } ?: emptyList()
+                    val particleEffect = settings?.let {
+                        androidx.media3.effect.OverlayEffect(listOf(com.vfxcreator.studio.vfx.ParticleOverlay(it, 0L)))
+                    }
+                    player?.setVideoEffects(filterEffects + gradeEffects + listOfNotNull(chroma, particleEffect))
+                    scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
+                }
+            )
             Text("TIMELINE", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             TrackManagerPanel(database = database, projectId = project.id)
             AudioTrackPanel(database = database, projectId = project.id, onImportAudio = onImportAudio)
