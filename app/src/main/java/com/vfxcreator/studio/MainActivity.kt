@@ -467,8 +467,11 @@ private fun EditorScreen(
         }?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
         val savedGrade = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY }
             ?.let { TimelineVisualEffects.parseGrade(it.parametersJson) }
+        val savedChroma = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_chroma_key" }
+            ?.let { com.vfxcreator.studio.vfx.ChromaKeyEffect.parseSettings(it.parametersJson) }
         val previewEffects = (savedFilter?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) } ?: emptyList()) +
-            (savedGrade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second) } ?: emptyList())
+            (savedGrade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second) } ?: emptyList()) +
+            listOfNotNull(savedChroma)
         player?.setVideoEffects(previewEffects)
         timelineClips.clear()
         timelineClips.addAll(withContext(Dispatchers.IO) { database.getClips(project.id).sortedBy { it.timelineStartMs } })
@@ -704,15 +707,33 @@ private fun EditorScreen(
                     val grade = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY }
                         ?.let { TimelineVisualEffects.parseGrade(it.parametersJson) }
                     val gradeEffects = grade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second) } ?: emptyList()
-                    player?.setVideoEffects(TimelineVisualEffects.buildVideoEffects(preset, strength) + gradeEffects)
+                    val chroma = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_chroma_key" }
+                        ?.let { com.vfxcreator.studio.vfx.ChromaKeyEffect.parseSettings(it.parametersJson) }
+                    player?.setVideoEffects(TimelineVisualEffects.buildVideoEffects(preset, strength) + gradeEffects + listOfNotNull(chroma))
                 },
                 onGradeApplied = { exposure, contrast ->
                     val filter = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_FILTER_KEY }
                         ?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
                     val filterEffects = filter?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) } ?: emptyList()
-                    player?.setVideoEffects(filterEffects + TimelineVisualEffects.buildGradeVideoEffects(exposure, contrast))
+                    val chroma = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_chroma_key" }
+                        ?.let { com.vfxcreator.studio.vfx.ChromaKeyEffect.parseSettings(it.parametersJson) }
+                    player?.setVideoEffects(filterEffects + TimelineVisualEffects.buildGradeVideoEffects(exposure, contrast) + listOfNotNull(chroma))
                 },
                 onEffectsChanged = {
+                    scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
+                }
+            )
+            ChromaKeyPanel(
+                database = database,
+                projectId = project.id,
+                onApply = { chroma ->
+                    val filter = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_FILTER_KEY }
+                        ?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
+                    val grade = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY }
+                        ?.let { TimelineVisualEffects.parseGrade(it.parametersJson) }
+                    val filterEffects = filter?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) } ?: emptyList()
+                    val gradeEffects = grade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second) } ?: emptyList()
+                    player?.setVideoEffects(filterEffects + gradeEffects + listOfNotNull(chroma))
                     scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
                 }
             )
