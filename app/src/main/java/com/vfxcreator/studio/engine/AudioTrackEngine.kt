@@ -21,7 +21,7 @@ object AudioTrackEngine {
         tracks: List<StudioTrack>
     ): List<ProjectAudioClip> {
         val enabledAudioTrackIds = tracks
-            .filter { it.type == TrackType.AUDIO && !it.muted }
+            .filter { it.type == TrackType.AUDIO && !it.muted && !it.hidden }
             .map { it.id }
             .toSet()
         return clips
