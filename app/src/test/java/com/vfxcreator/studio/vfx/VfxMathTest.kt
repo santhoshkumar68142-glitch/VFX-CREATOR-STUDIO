@@ -21,7 +21,7 @@ class VfxMathTest {
     @Test
     fun chromaKeySoftnessHasSmoothMidpoint() {
         val settings = ChromaKeySettings(enabled = true, threshold = 0f, softness = 0.5f)
-        val alpha = ChromaKeyMath.retainAlpha(0.25f, 0f, 0f, 0f, 0f, 0f, settings)
+        val alpha = ChromaKeyMath.retainAlpha(0.25f, 0.25f, 0.25f, 0f, 0f, 0f, settings)
         assertEquals(0.5f, alpha, 0.01f)
     }
 
