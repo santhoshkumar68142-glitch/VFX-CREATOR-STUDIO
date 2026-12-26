@@ -1,0 +1,23 @@
+#version 100
+precision highp float;
+uniform sampler2D uTexSampler;
+uniform float uProgress;
+uniform float uMode;
+uniform float uIncoming;
+varying vec2 vTexSamplingCoord;
+
+void main() {
+    vec4 source = texture2D(uTexSampler, vTexSamplingCoord);
+    float progress = clamp(uProgress, 0.0, 1.0);
+    float alpha = 1.0;
+
+    if (uMode < 0.5) {
+        alpha = uIncoming > 0.5 ? progress : (1.0 - progress);
+    } else if (uIncoming > 0.5) {
+        float feather = 0.012;
+        alpha = 1.0 - smoothstep(progress - feather, progress + feather, vTexSamplingCoord.x);
+    }
+
+    source.a *= clamp(alpha, 0.0, 1.0);
+    gl_FragColor = source;
+}
