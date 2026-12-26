@@ -208,8 +208,27 @@ fun KeyframeAnimationPanel(
                             .padding(9.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("${frame.timeMs} ms", color = KeyframeText, fontSize = 10.sp)
-                        Text("${"%.2f".format(frame.value)} • ${frame.interpolation.name}", color = KeyframeMuted, fontSize = 9.sp)
+                        Column(Modifier.weight(1f)) {
+                            Text("${frame.timeMs} ms", color = KeyframeText, fontSize = 10.sp)
+                            Text("${"%.2f".format(frame.value)} • ${frame.interpolation.name}", color = KeyframeMuted, fontSize = 9.sp)
+                        }
+                        Text("DELETE", color = Color(0xFFFCA5A5), fontSize = 9.sp,
+                            modifier = Modifier.clickable {
+                                val layerId = selectedLayerId
+                                if (layerId != null) {
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            database.deleteKeyframe(projectId, layerId, frame.id)
+                                        }
+                                        val updated = withContext(Dispatchers.IO) {
+                                            database.getKeyframes(layerId, selectedProperty)
+                                        }
+                                        keyframes.clear()
+                                        keyframes.addAll(updated)
+                                        status = "Keyframe at ${frame.timeMs} ms deleted."
+                                    }
+                                }
+                            }.padding(6.dp))
                     }
                 }
             }
