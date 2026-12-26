@@ -59,6 +59,7 @@ fun TimelineVisualEffectsPanel(
     var strength by remember(projectId) { mutableStateOf(1f) }
     var gradeExposure by remember(projectId) { mutableStateOf(0f) }
     var gradeContrast by remember(projectId) { mutableStateOf(1f) }
+    var gradeSaturation by remember(projectId) { mutableStateOf(1f) }
     var transitionType by remember(projectId) { mutableStateOf(TimelineTransitionType.FADE_BLACK) }
     var transitionDuration by remember(projectId) { mutableStateOf(600f) }
     var selectedPairIndex by remember(projectId) { mutableStateOf(0) }
@@ -74,9 +75,10 @@ fun TimelineVisualEffectsPanel(
             preset = parsed?.first ?: VideoFilterPreset.NONE
             strength = parsed?.second ?: 1f
             val savedGrade = loaded.firstOrNull { it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY && it.enabled }
-                ?.let { TimelineVisualEffects.parseGrade(it.parametersJson) }
+                ?.let { TimelineVisualEffects.parseGradeFull(it.parametersJson) }
             gradeExposure = savedGrade?.first ?: 0f
             gradeContrast = savedGrade?.second ?: 1f
+            gradeSaturation = savedGrade?.third ?: 1f
             clips.clear()
             clips.addAll(withContext(Dispatchers.IO) { database.getClips(projectId).sortedBy { it.timelineStartMs } })
         }
@@ -161,11 +163,13 @@ fun TimelineVisualEffectsPanel(
                 Text("${(gradeContrast * 100).toInt()}%", color = VisualText, fontSize = 10.sp)
             }
             Slider(value = gradeContrast, onValueChange = { gradeContrast = it }, valueRange = 0f..3f)
+            Text("Saturation ${(gradeSaturation * 100).toInt()}%", color = VisualMuted, fontSize = 10.sp)
+            Slider(value = gradeSaturation, onValueChange = { gradeSaturation = it }, valueRange = 0f..2f)
             Button(
                 onClick = {
                     scope.launch {
                         try {
-                            if (gradeExposure == 0f && gradeContrast == 1f) {
+                            if (gradeExposure == 0f && gradeContrast == 1f && gradeSaturation == 1f) {
                                 val old = withContext(Dispatchers.IO) {
                                     database.getEffects(projectId).firstOrNull { it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY }
                                 }
@@ -175,14 +179,14 @@ fun TimelineVisualEffectsPanel(
                                     database.upsertProjectEffect(
                                         projectId,
                                         TimelineVisualEffects.GLOBAL_GRADE_KEY,
-                                        TimelineVisualEffects.encodeGrade(gradeExposure, gradeContrast)
+                                        TimelineVisualEffects.encodeGrade(gradeExposure, gradeContrast, gradeSaturation)
                                     )
                                 }
                             }
-                            onGradeApplied(gradeExposure, gradeContrast)
+                            onGradeApplied(gradeExposure, gradeContrast, gradeSaturation)
                             refresh()
                             onEffectsChanged()
-                            status = "Exposure and contrast saved for preview and full MP4 export."
+                            status = "Exposure, contrast and saturation saved for preview and full MP4 export."
                         } catch (error: Exception) {
                             status = "Could not save color grade: ${error.localizedMessage ?: "unknown error"}"
                         }
