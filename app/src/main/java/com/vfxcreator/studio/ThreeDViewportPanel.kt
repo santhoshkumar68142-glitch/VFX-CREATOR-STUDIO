@@ -3,6 +3,8 @@ package com.vfxcreator.studio
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -30,6 +33,12 @@ import java.nio.FloatBuffer
 import java.nio.ShortBuffer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import com.vfxcreator.studio.threeD.ObjMeshData
+import com.vfxcreator.studio.threeD.ObjMeshLoader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicReference
 
 @Composable
 fun ThreeDViewportPanel() {
@@ -40,10 +49,33 @@ fun ThreeDViewportPanel() {
     var objectScale by remember { mutableStateOf(1f) }
     var autoRotate by remember { mutableStateOf(true) }
     var renderer by remember { mutableStateOf<CubeRenderer?>(null) }
+    var modelStatus by remember { mutableStateOf("Built-in cube loaded. Import a Wavefront .obj mesh to preview your own model.") }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val mesh = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { ObjMeshLoader.parse(it.readText()) }
+                            ?: throw IllegalStateException("Could not read the selected OBJ file.")
+                    }
+                    renderer?.setMesh(mesh) ?: throw IllegalStateException("3D viewport is not ready yet.")
+                    modelStatus = "OBJ model loaded: " + mesh.vertexCount + " vertices • " + mesh.triangleCount + " triangles."
+                } catch (error: Exception) {
+                    modelStatus = "OBJ import failed: " + (error.localizedMessage ?: "invalid model")
+                }
+            }
+        }
+    }
 
     Surface(color = Color(0xFF111827), shape = RoundedCornerShape(12.dp)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Text("LIVE 3D VIEWPORT • OBJECT TRANSFORM", color = Color.White, fontSize = 11.sp)
+            OutlinedButton(onClick = { modelPicker.launch(arrayOf("model/obj", "text/plain", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
+                Text("IMPORT 3D MODEL (.OBJ)", fontSize = 10.sp)
+            }
+            Text(modelStatus, color = Color(0xFFA7A4B8), fontSize = 9.sp)
             AndroidView(
                 factory = { context ->
                     GLSurfaceView(context).apply {
@@ -104,6 +136,8 @@ private class CubeRenderer : GLSurfaceView.Renderer {
     @Volatile var rotationZ = 0f
     @Volatile var objectScale = 1f
     @Volatile var autoRotate = true
+    private val pendingMesh = AtomicReference<ObjMeshData?>(null)
+    private var indexCount = 36
     private var program = 0
     private var vertexBuffer: FloatBuffer? = null
     private var indexBuffer: ShortBuffer? = null
@@ -113,6 +147,8 @@ private class CubeRenderer : GLSurfaceView.Renderer {
     private val viewModel = FloatArray(16)
     private val mvp = FloatArray(16)
     private var startTime = 0L
+
+    fun setMesh(mesh: ObjMeshData) { pendingMesh.set(mesh) }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0.035f, 0.045f, 0.075f, 1f)
@@ -148,6 +184,13 @@ private class CubeRenderer : GLSurfaceView.Renderer {
     override fun onDrawFrame(gl: GL10?) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         if (program == 0) return
+        pendingMesh.getAndSet(null)?.let { mesh ->
+            vertexBuffer = ByteBuffer.allocateDirect(mesh.vertices.size * 4).order(ByteOrder.nativeOrder())
+                .asFloatBuffer().apply { put(mesh.vertices); position(0) }
+            indexBuffer = ByteBuffer.allocateDirect(mesh.indices.size * 2).order(ByteOrder.nativeOrder())
+                .asShortBuffer().apply { put(mesh.indices); position(0) }
+            indexCount = mesh.indices.size
+        }
         val seconds = (System.nanoTime() - startTime) / 1_000_000_000f
         val offset = if (autoRotate) seconds * 35f * speed else 0f
         Matrix.setIdentityM(model, 0)
@@ -171,7 +214,7 @@ private class CubeRenderer : GLSurfaceView.Renderer {
         GLES20.glUniformMatrix4fv(matrix, 1, false, mvp, 0)
         val indices = indexBuffer ?: return
         indices.position(0)
-        GLES20.glDrawElements(GLES20.GL_TRIANGLES, 36, GLES20.GL_UNSIGNED_SHORT, indices)
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, indexCount, GLES20.GL_UNSIGNED_SHORT, indices)
         GLES20.glDisableVertexAttribArray(position)
         GLES20.glDisableVertexAttribArray(color)
     }
