@@ -69,18 +69,20 @@ class AudioTrackEngineTest {
         assertEquals(600_000L, AudioTrackEngine.clampTimelinePosition(900_000L))
     }
 
-    @Test fun exportableClipsExcludeMutedClipsAndMutedTracks() {
+    @Test fun exportableClipsExcludeMutedClipsAndMutedOrHiddenTracks() {
         val tracks = listOf(
-            StudioTrack(1L, 1L, "Audio 1", TrackType.AUDIO, 0, muted = false),
-            StudioTrack(2L, 1L, "Audio 2", TrackType.AUDIO, 1, muted = true),
-            StudioTrack(3L, 1L, "Video 1", TrackType.VIDEO, 2, muted = false)
+            StudioTrack(1L, 1L, "Audio 1", TrackType.AUDIO, 0, muted = false, hidden = false),
+            StudioTrack(2L, 1L, "Audio 2", TrackType.AUDIO, 1, muted = true, hidden = false),
+            StudioTrack(3L, 1L, "Audio 3", TrackType.AUDIO, 2, muted = false, hidden = true),
+            StudioTrack(4L, 1L, "Video 1", TrackType.VIDEO, 3, muted = false, hidden = false)
         )
         val clips = listOf(
             clip(1, 1, 2000, 3000),
             clip(2, 2, 0, 3000),
             clip(3, 1, 1000, 3000, muted = true),
-            clip(4, 3, 0, 3000),
-            clip(5, 1, 500, 0)
+            clip(4, 4, 0, 3000),
+            clip(5, 1, 500, 0),
+            clip(6, 3, 0, 3000)
         )
 
         val exportable = AudioTrackEngine.exportableClips(clips, tracks)
