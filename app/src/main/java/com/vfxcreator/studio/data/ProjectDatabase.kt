@@ -455,6 +455,13 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         } else db.insertOrThrow("studio_keyframes", null, values)
     }
 
+    fun deleteKeyframe(projectId: Long, layerId: Long, keyframeId: Long): Boolean =
+        writableDatabase.delete(
+            "studio_keyframes",
+            "id = ? AND project_id = ? AND layer_id = ?",
+            arrayOf(keyframeId.toString(), projectId.toString(), layerId.toString())
+        ) > 0
+
     fun getKeyframes(layerId: Long, property: String): List<StudioKeyframe> {
         val result = mutableListOf<StudioKeyframe>()
         readableDatabase.query(
