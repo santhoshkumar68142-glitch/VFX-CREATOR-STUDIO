@@ -48,8 +48,27 @@ object TimelineEngine {
             "EASE_IN" -> raw * raw
             "EASE_OUT" -> 1f - (1f - raw) * (1f - raw)
             "EASE_IN_OUT" -> raw * raw * (3f - 2f * raw)
+            "BEZIER" -> cubicBezierEase(raw)
             else -> raw
         }
         return before.value + (after.value - before.value) * fraction
+    }
+
+    // CSS-style cubic Bezier ease (0.25, 0.1, 0.25, 1.0), solved for x by bisection.
+    private fun cubicBezierEase(progress: Float): Float {
+        val x = progress.coerceIn(0f, 1f)
+        if (x == 0f || x == 1f) return x
+        fun coordinate(t: Float, first: Float, second: Float): Float {
+            val inverse = 1f - t
+            return 3f * inverse * inverse * t * first +
+                3f * inverse * t * t * second + t * t * t
+        }
+        var low = 0f
+        var high = 1f
+        repeat(18) {
+            val middle = (low + high) / 2f
+            if (coordinate(middle, 0.25f, 0.25f) < x) low = middle else high = middle
+        }
+        return coordinate((low + high) / 2f, 0.1f, 1f).coerceIn(0f, 1f)
     }
 }
