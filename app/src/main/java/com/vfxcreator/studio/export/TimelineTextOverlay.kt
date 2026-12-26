@@ -34,7 +34,7 @@ class TimelineTextOverlay(
     override fun getText(presentationTimeUs: Long): SpannableString {
         val projectTimeMs = clipTimelineStartMs + presentationTimeUs / 1_000L
         val isVisible = projectTimeMs >= layer.startMs &&
-            projectTimeMs < layer.startMs + layer.durationMs
+            (layer.durationMs == 0L || projectTimeMs < layer.startMs + layer.durationMs)
         val value = SpannableString(if (isVisible) layer.name else "")
         if (value.isNotEmpty()) {
             value.setSpan(
