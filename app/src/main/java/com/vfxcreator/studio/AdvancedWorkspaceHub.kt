@@ -103,7 +103,10 @@ fun AdvancedWorkspaceHub() {
                     Text("Grade controls are staged here; a full GPU color-grade effect must be connected to preview and export.", color = Color(0xFFFBBF24), fontSize = 9.sp)
                 }
                 6 -> Text("Audio tracks, live mixer, per-clip gain and fade envelopes are implemented in preview/export.", color = Color.White, fontSize = 10.sp)
-                7 -> Text("AI model/service is not configured. No fake AI processing is shown; add a real on-device model or an optional service before enabling tools.", color = Color(0xFFFBBF24), fontSize = 10.sp)
+                7 -> {
+                    Text("On-device image text recognition is available. Other AI editing models are not connected yet.", color = Color(0xFFFBBF24), fontSize = 10.sp)
+                    AiCreativeStudioPanel()
+                }
                 8 -> {
                     Text("Particle emission rate: ${particleRate.toInt()} / sec", color = Color.White, fontSize = 10.sp)
                     Slider(value = particleRate, onValueChange = { particleRate = it }, valueRange = 0f..500f)
