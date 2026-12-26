@@ -1390,3 +1390,24 @@ private fun formatTimecode(milliseconds: Long): String {
     val millis = (safeMs % 1000L) / 10L
     return String.format(Locale.getDefault(), "%02d:%02d.%02d", minutes, seconds, millis)
 }
+
+@androidx.media3.common.util.UnstableApi
+private fun composeProjectPreviewEffects(
+    filter: Pair<VideoFilterPreset, Float>?,
+    grade: Triple<Float, Float, Float>?,
+    chroma: com.vfxcreator.studio.vfx.ChromaKeyEffect?,
+    mask: com.vfxcreator.studio.vfx.MaskEffectSettings?,
+    particles: com.vfxcreator.studio.vfx.ParticleSettings?
+): List<androidx.media3.common.Effect> {
+    val effects = mutableListOf<androidx.media3.common.Effect>()
+    filter?.let { effects += TimelineVisualEffects.buildVideoEffects(it.first, it.second) }
+    grade?.let { effects += TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second, it.third) }
+    chroma?.let { effects += it }
+    mask?.let { effects += com.vfxcreator.studio.vfx.MaskEffect(it) }
+    particles?.let {
+        effects += androidx.media3.effect.OverlayEffect(
+            listOf(com.vfxcreator.studio.vfx.ParticleOverlay(it, 0L))
+        )
+    }
+    return effects
+}
