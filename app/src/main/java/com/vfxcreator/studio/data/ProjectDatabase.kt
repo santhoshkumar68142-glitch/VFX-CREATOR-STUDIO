@@ -68,6 +68,10 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         }
         if (oldVersion < 5) createCreativeTables(db)
         if (oldVersion < 6) createAudioClipsTable(db)
+        if (oldVersion < 7) {
+            db.execSQL("ALTER TABLE project_audio_clips ADD COLUMN fade_in_ms INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE project_audio_clips ADD COLUMN fade_out_ms INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     private fun createClipsTable(db: SQLiteDatabase) {
@@ -102,6 +106,8 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
                 timeline_start_ms INTEGER NOT NULL DEFAULT 0,
                 volume REAL NOT NULL DEFAULT 1.0,
                 is_muted INTEGER NOT NULL DEFAULT 0,
+                fade_in_ms INTEGER NOT NULL DEFAULT 0,
+                fade_out_ms INTEGER NOT NULL DEFAULT 0,
                 created_at INTEGER NOT NULL,
                 FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE,
                 FOREIGN KEY(track_id) REFERENCES studio_tracks(id) ON DELETE CASCADE
@@ -226,7 +232,7 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         readableDatabase.query(
             "project_audio_clips",
             arrayOf("id", "project_id", "track_id", "media_uri", "display_name",
-                "source_in_ms", "source_out_ms", "timeline_start_ms", "volume", "is_muted", "created_at"),
+                "source_in_ms", "source_out_ms", "timeline_start_ms", "volume", "is_muted", "fade_in_ms", "fade_out_ms", "created_at"),
             "project_id = ?", arrayOf(projectId.toString()), null, null,
             "timeline_start_ms ASC, id ASC"
         ).use { cursor ->
@@ -242,7 +248,9 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
                     timelineStartMs = cursor.getLong(7),
                     volume = cursor.getFloat(8),
                     muted = cursor.getInt(9) != 0,
-                    createdAt = cursor.getLong(10)
+                    fadeInMs = cursor.getLong(10),
+                    fadeOutMs = cursor.getLong(11),
+                    createdAt = cursor.getLong(12)
                 )
             }
         }
@@ -268,6 +276,8 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
             put("timeline_start_ms", timelineStartMs)
             put("volume", 1f)
             put("is_muted", 0)
+            put("fade_in_ms", 0L)
+            put("fade_out_ms", 0L)
             put("created_at", System.currentTimeMillis())
         }
         return writableDatabase.insertOrThrow("project_audio_clips", null, values)
@@ -280,7 +290,9 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         sourceInMs: Long,
         sourceOutMs: Long,
         volume: Float,
-        muted: Boolean
+        muted: Boolean,
+        fadeInMs: Long? = null,
+        fadeOutMs: Long? = null
     ): Boolean {
         require(timelineStartMs >= 0L && sourceInMs >= 0L && sourceOutMs >= sourceInMs)
         val values = ContentValues().apply {
@@ -289,6 +301,8 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
             put("source_out_ms", sourceOutMs)
             put("volume", volume.coerceIn(0f, 1f))
             put("is_muted", if (muted) 1 else 0)
+            fadeInMs?.let { put("fade_in_ms", it.coerceAtLeast(0L)) }
+            fadeOutMs?.let { put("fade_out_ms", it.coerceAtLeast(0L)) }
         }
         return writableDatabase.update(
             "project_audio_clips", values, "id = ? AND project_id = ?",
@@ -718,7 +732,7 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
 
     companion object {
         private const val DATABASE_NAME = "vfx_creator_studio.db"
-        private const val DATABASE_VERSION = 6
+        private const val DATABASE_VERSION = 7
         private const val TABLE_PROJECTS = "projects"
         private const val TABLE_CLIPS = "project_clips"
         private const val COLUMN_ID = "id"
