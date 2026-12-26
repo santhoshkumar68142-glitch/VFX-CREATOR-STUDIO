@@ -705,8 +705,8 @@ private fun EditorScreen(
                 projectId = project.id,
                 onFilterApplied = { preset, strength ->
                     val grade = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY }
-                        ?.let { TimelineVisualEffects.parseGrade(it.parametersJson) }
-                    val gradeEffects = grade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second) } ?: emptyList()
+                        ?.let { TimelineVisualEffects.parseGradeFull(it.parametersJson) }
+                    val gradeEffects = grade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second, it.third) } ?: emptyList()
                     val chroma = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_chroma_key" }
                         ?.let { com.vfxcreator.studio.vfx.ChromaKeyEffect.parseSettings(it.parametersJson) }
                     player?.setVideoEffects(TimelineVisualEffects.buildVideoEffects(preset, strength) + gradeEffects + listOfNotNull(chroma))
