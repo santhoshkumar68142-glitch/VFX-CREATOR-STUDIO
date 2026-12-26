@@ -472,7 +472,7 @@ private fun EditorScreen(
         val savedMask = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_mask" }
             ?.let { com.vfxcreator.studio.vfx.MaskEffectSettings.parse(it.parametersJson) }
         val savedParticles = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_particles" }
-            ?.let { com.vfxcreator.studio.vfx.ParticleSettings.parse(it.parametersJson) }
+            ?.let { com.vfxcreator.studio.vfx.ParticleOverlaySettings.parse(it.parametersJson) }
         player?.setVideoEffects(composeProjectPreviewEffects(savedFilter, savedGrade, savedChroma, savedMask, savedParticles))
         timelineClips.clear()
         timelineClips.addAll(withContext(Dispatchers.IO) { database.getClips(project.id).sortedBy { it.timelineStartMs } })
@@ -728,7 +728,7 @@ private fun EditorScreen(
                     val mask = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_mask" }
                         ?.let { com.vfxcreator.studio.vfx.MaskEffectSettings.parse(it.parametersJson) }
                     val particles = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_particles" }
-                        ?.let { com.vfxcreator.studio.vfx.ParticleSettings.parse(it.parametersJson) }
+                        ?.let { com.vfxcreator.studio.vfx.ParticleOverlaySettings.parse(it.parametersJson) }
                     player?.setVideoEffects(composeProjectPreviewEffects(preset to strength, grade, chroma, mask, particles))
                 },
                 onGradeApplied = { exposure, contrast, saturation ->
@@ -740,7 +740,7 @@ private fun EditorScreen(
                     val mask = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_mask" }
                         ?.let { com.vfxcreator.studio.vfx.MaskEffectSettings.parse(it.parametersJson) }
                     val particles = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_particles" }
-                        ?.let { com.vfxcreator.studio.vfx.ParticleSettings.parse(it.parametersJson) }
+                        ?.let { com.vfxcreator.studio.vfx.ParticleOverlaySettings.parse(it.parametersJson) }
                     player?.setVideoEffects(composeProjectPreviewEffects(filter, Triple(exposure, contrast, saturation), chroma, mask, particles))
                 },
                 onEffectsChanged = {
@@ -758,7 +758,7 @@ private fun EditorScreen(
                     val mask = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_mask" }
                         ?.let { com.vfxcreator.studio.vfx.MaskEffectSettings.parse(it.parametersJson) }
                     val particles = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_particles" }
-                        ?.let { com.vfxcreator.studio.vfx.ParticleSettings.parse(it.parametersJson) }
+                        ?.let { com.vfxcreator.studio.vfx.ParticleOverlaySettings.parse(it.parametersJson) }
                     player?.setVideoEffects(composeProjectPreviewEffects(filter, grade, chroma, mask, particles))
                     scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
                 }
@@ -774,7 +774,7 @@ private fun EditorScreen(
                     val chroma = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_chroma_key" }
                         ?.let { com.vfxcreator.studio.vfx.ChromaKeyEffect.parseSettings(it.parametersJson) }
                     val particles = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_particles" }
-                        ?.let { com.vfxcreator.studio.vfx.ParticleSettings.parse(it.parametersJson) }
+                        ?.let { com.vfxcreator.studio.vfx.ParticleOverlaySettings.parse(it.parametersJson) }
                     player?.setVideoEffects(composeProjectPreviewEffects(filter, grade, chroma, mask, particles))
                     scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
                 }
@@ -1397,7 +1397,7 @@ private fun composeProjectPreviewEffects(
     grade: Triple<Float, Float, Float>?,
     chroma: com.vfxcreator.studio.vfx.ChromaKeyEffect?,
     mask: com.vfxcreator.studio.vfx.MaskEffectSettings?,
-    particles: com.vfxcreator.studio.vfx.ParticleSettings?
+    particles: com.vfxcreator.studio.vfx.ParticleOverlaySettings?
 ): List<androidx.media3.common.Effect> {
     val effects = mutableListOf<androidx.media3.common.Effect>()
     filter?.let { effects += TimelineVisualEffects.buildVideoEffects(it.first, it.second) }
