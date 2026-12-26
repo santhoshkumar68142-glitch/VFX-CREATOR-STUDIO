@@ -463,9 +463,11 @@ private fun EditorScreen(
         val savedFilter = savedVisualEffects.firstOrNull {
             it.enabled && it.type == TimelineVisualEffects.GLOBAL_FILTER_KEY
         }?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
-        if (savedFilter != null) {
-            player?.setVideoEffects(TimelineVisualEffects.buildVideoEffects(savedFilter.first, savedFilter.second))
-        }
+        val savedGrade = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY }
+            ?.let { TimelineVisualEffects.parseGrade(it.parametersJson) }
+        val previewEffects = (savedFilter?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) } ?: emptyList()) +
+            (savedGrade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second) } ?: emptyList())
+        player?.setVideoEffects(previewEffects)
         timelineClips.clear()
         timelineClips.addAll(withContext(Dispatchers.IO) { database.getClips(project.id).sortedBy { it.timelineStartMs } })
     }
@@ -697,7 +699,16 @@ private fun EditorScreen(
                 database = database,
                 projectId = project.id,
                 onFilterApplied = { preset, strength ->
-                    player?.setVideoEffects(TimelineVisualEffects.buildVideoEffects(preset, strength))
+                    val grade = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY }
+                        ?.let { TimelineVisualEffects.parseGrade(it.parametersJson) }
+                    val gradeEffects = grade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second) } ?: emptyList()
+                    player?.setVideoEffects(TimelineVisualEffects.buildVideoEffects(preset, strength) + gradeEffects)
+                },
+                onGradeApplied = { exposure, contrast ->
+                    val filter = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_FILTER_KEY }
+                        ?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
+                    val filterEffects = filter?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) } ?: emptyList()
+                    player?.setVideoEffects(filterEffects + TimelineVisualEffects.buildGradeVideoEffects(exposure, contrast))
                 },
                 onEffectsChanged = {
                     scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
