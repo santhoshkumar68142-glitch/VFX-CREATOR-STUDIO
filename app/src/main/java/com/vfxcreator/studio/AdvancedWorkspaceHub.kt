@@ -88,10 +88,10 @@ fun AdvancedWorkspaceHub(database: com.vfxcreator.studio.data.ProjectDatabase, p
                             OutlinedButton(onClick = { blend = mode }) { Text(mode.name, fontSize = 9.sp) }
                         }
                     }
-                    Text("GPU green-screen keying is available in the Chroma Key panel. Multi-video compositing and advanced masks still need integration.", color = Color(0xFFFBBF24), fontSize = 9.sp)
+                    Text("GPU chroma key and mask effects are connected to preview and MP4 export. Layered video tracks are composed during export; per-layer blend-mode controls remain pending.", color = Color(0xFFFBBF24), fontSize = 9.sp)
                 }
                 3 -> {
-                    Text("3D scene model foundation exists. Live OpenGL ES viewport is active; mesh import, modeling tools and final-video rendering remain to be integrated.", color = Color(0xFFFBBF24), fontSize = 10.sp)
+                    Text("Live OpenGL ES viewport supports touch rotation, X/Y/Z transforms, scale and Wavefront OBJ mesh import. Scene persistence, mesh editing and final-video rendering remain pending.", color = Color(0xFFFBBF24), fontSize = 10.sp)
                     ThreeDViewportPanel()
                 }
                 4 -> Text("Text and sticker preview plus keyframe editor are available. Saved overlays and keyframes are rendered into full timeline MP4 export.", color = Color(0xFFFBBF24), fontSize = 10.sp)
@@ -116,7 +116,7 @@ fun AdvancedWorkspaceHub(database: com.vfxcreator.studio.data.ProjectDatabase, p
                     listOf("HD • 30 FPS", "FULL HD • 30 FPS", "FULL HD • 60 FPS", "4K • 30 FPS").forEach { profile ->
                         OutlinedButton(onClick = { renderChoice = profile }, modifier = Modifier.fillMaxWidth()) { Text(profile, fontSize = 10.sp) }
                     }
-                    Text("Validated render-profile model is ready; Transformer encoder settings still need wiring.", color = Color(0xFFFBBF24), fontSize = 9.sp)
+                    Text("Output dimensions, frame rate, H.264/HEVC selection and video/audio bitrate are connected to the Transformer export profile. Device-specific encoder validation and long-render stress tests remain.", color = Color(0xFFFBBF24), fontSize = 9.sp)
                 }
                 11 -> Text("Project database, local project management and device storage are available. Backup/recovery controls remain planned.", color = Color.White, fontSize = 10.sp)
             }
