@@ -32,6 +32,25 @@ data class ChromaKeyEffect(
         softness = softness.coerceIn(0f, 1f),
         spillSuppression = spillSuppression.coerceIn(0f, 1f)
     )
+
+    fun encodeSettings(): String {
+        val safe = normalized()
+        return "${safe.threshold}|${safe.softness}|${safe.spillSuppression}"
+    }
+
+    companion object {
+        fun parseSettings(value: String): ChromaKeyEffect? {
+            val parts = value.split("|")
+            val threshold = parts.getOrNull(0)?.toFloatOrNull() ?: return null
+            val softness = parts.getOrNull(1)?.toFloatOrNull() ?: return null
+            val spill = parts.getOrNull(2)?.toFloatOrNull() ?: return null
+            return ChromaKeyEffect(
+                threshold = threshold,
+                softness = softness,
+                spillSuppression = spill
+            ).normalized()
+        }
+    }
 }
 
 @UnstableApi
