@@ -13,9 +13,10 @@ void main() {
 
     if (uMode < 0.5) {
         alpha = uIncoming > 0.5 ? progress : (1.0 - progress);
-    } else if (uIncoming > 0.5) {
+    } else {
         float feather = 0.012;
-        alpha = 1.0 - smoothstep(progress - feather, progress + feather, vTexSamplingCoord.x);
+        float wipe = 1.0 - smoothstep(progress - feather, progress + feather, vTexSamplingCoord.x);
+        alpha = uIncoming > 0.5 ? wipe : (1.0 - wipe);
     }
 
     source.a *= clamp(alpha, 0.0, 1.0);
