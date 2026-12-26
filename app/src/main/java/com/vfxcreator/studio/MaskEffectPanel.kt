@@ -44,6 +44,7 @@ fun MaskEffectPanel(
     var centerY by remember(projectId) { mutableStateOf(0.5f) }
     var width by remember(projectId) { mutableStateOf(0.42f) }
     var height by remember(projectId) { mutableStateOf(0.42f) }
+    var rotationDegrees by remember(projectId) { mutableStateOf(0f) }
     var status by remember(projectId) { mutableStateOf("Mask is disabled.") }
 
     LaunchedEffect(projectId) {
@@ -60,6 +61,7 @@ fun MaskEffectPanel(
             centerY = parsed.centerY
             width = parsed.width
             height = parsed.height
+            rotationDegrees = parsed.rotationDegrees
             onApply(parsed)
             status = "Saved GPU mask loaded."
         } else {
@@ -77,6 +79,8 @@ fun MaskEffectPanel(
                     }
                 }
             }
+            Text("Rotation ${rotationDegrees.toInt()}°", color = Color(0xFFA7A4B8), fontSize = 10.sp)
+            Slider(value = rotationDegrees, onValueChange = { rotationDegrees = it }, valueRange = 0f..360f)
             Text("Feather ${(feather * 100).toInt()}%", color = Color(0xFFA7A4B8), fontSize = 10.sp)
             Slider(value = feather, onValueChange = { feather = it }, valueRange = 0f..0.5f)
             Text("Width ${(width * 100).toInt()}% • Height ${(height * 100).toInt()}%", color = Color(0xFFA7A4B8), fontSize = 10.sp)
@@ -97,7 +101,9 @@ fun MaskEffectPanel(
                 onClick = {
                     scope.launch {
                         try {
-                            val settings = MaskEffectSettings(shape, feather, inverted, centerX, centerY, width, height)
+                            val settings = MaskEffectSettings(
+                                shape, feather, inverted, centerX, centerY, width, height, rotationDegrees
+                            )
                             if (enabled) {
                                 withContext(Dispatchers.IO) {
                                     database.upsertProjectEffect(projectId, "global_mask", settings.encode())
