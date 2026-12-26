@@ -17,7 +17,7 @@ import androidx.media3.effect.GlEffect
 @UnstableApi
 class TransitionAlphaEffect(
     private val clipTimelineStartMs: Long,
-    private val boundaryMs: Long,
+    private val transitionStartMs: Long,
     private val durationMs: Long,
     private val mode: Mode,
     private val incoming: Boolean
@@ -32,8 +32,7 @@ class TransitionAlphaEffect(
     internal fun progressAt(presentationTimeUs: Long): Float {
         if (durationMs <= 0L) return if (incoming) 1f else 0f
         val timelineMs = clipTimelineStartMs + presentationTimeUs / 1_000L
-        val start = boundaryMs - durationMs / 2L
-        return ((timelineMs - start).toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
+        return ((timelineMs - transitionStartMs).toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
     }
 
     internal fun modeValue(): Float = if (mode == Mode.WIPE_LEFT) 1f else 0f
