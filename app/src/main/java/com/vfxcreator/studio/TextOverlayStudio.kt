@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -103,10 +105,15 @@ private fun AnimatedTextLayerPreview(
     val rotation = TimelineEngine.evaluateKeyframes(animatedValues.filter { it.property == "ROTATION" }, playheadMs, 0f).coerceIn(-360f, 360f)
     val positionX = TimelineEngine.evaluateKeyframes(animatedValues.filter { it.property == "POSITION_X" }, playheadMs, 0f).coerceIn(-1000f, 1000f)
     val positionY = TimelineEngine.evaluateKeyframes(animatedValues.filter { it.property == "POSITION_Y" }, playheadMs, 0f).coerceIn(-1000f, 1000f)
-    Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val density = LocalDensity.current
+        val frameWidthPx = with(density) { maxWidth.toPx() }
+        val frameHeightPx = with(density) { maxHeight.toPx() }
+        val normalizedX = (positionX / 1000f).coerceIn(-1f, 1f)
+        val normalizedY = (-0.72f + positionY / 1000f).coerceIn(-1f, 1f)
         Text(
             text = layer.name,
-            color = color.copy(alpha = color.alpha * opacity),
+            color = color,
             fontSize = size.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
@@ -115,11 +122,11 @@ private fun AnimatedTextLayerPreview(
                     scaleX = scale
                     scaleY = scale
                     rotationZ = rotation
-                    translationX = positionX
-                    translationY = positionY
+                    translationX = normalizedX * frameWidthPx / 2f
+                    translationY = -normalizedY * frameHeightPx / 2f
                     alpha = opacity
                 }
-                .background(Color(0x99000000).copy(alpha = 0.6f * opacity), RoundedCornerShape(8.dp))
+                .background(Color(0x99000000), RoundedCornerShape(8.dp))
                 .padding(horizontal = 12.dp, vertical = 7.dp)
         )
     }
