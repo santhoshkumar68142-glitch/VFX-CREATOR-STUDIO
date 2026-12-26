@@ -90,8 +90,8 @@ class TimelineExportManager(
                 ?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) }
                 ?: emptyList()
             val grade = effects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY }
-                ?.let { TimelineVisualEffects.parseGrade(it.parametersJson) }
-            val gradeEffects = grade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second) }
+                ?.let { TimelineVisualEffects.parseGradeFull(it.parametersJson) }
+            val gradeEffects = grade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second, it.third) }
                 ?: emptyList()
             val chromaKey = effects.firstOrNull { it.enabled && it.type == "global_chroma_key" }
                 ?.let { ChromaKeyEffect.parseSettings(it.parametersJson) }
