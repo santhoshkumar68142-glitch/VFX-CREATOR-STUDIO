@@ -74,6 +74,8 @@ import com.vfxcreator.studio.engine.VideoFilterPreset
 import com.vfxcreator.studio.engine.TimelineVisualEffects
 import com.vfxcreator.studio.engine.LiveAudioPreviewMixer
 import com.vfxcreator.studio.data.StudioProject
+import com.vfxcreator.studio.data.ExportProfile
+import com.vfxcreator.studio.data.VideoCodec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1086,6 +1088,12 @@ private fun TimelineExportPanel(database: ProjectDatabase, projectId: Long) {
     var isExporting by remember(projectId) { mutableStateOf(false) }
     var progress by remember(projectId) { mutableStateOf(0) }
     var status by remember(projectId) { mutableStateOf("Combine all timeline clips into one MP4 file.") }
+    var exportWidth by remember(projectId) { mutableStateOf(1920) }
+    var exportHeight by remember(projectId) { mutableStateOf(1080) }
+    var exportFps by remember(projectId) { mutableStateOf(30) }
+    var exportBitrate by remember(projectId) { mutableStateOf(12_000_000f) }
+    var exportCodec by remember(projectId) { mutableStateOf(VideoCodec.H264) }
+    var includeExportAudio by remember(projectId) { mutableStateOf(true) }
     val exporter = remember(context, projectId) {
         TimelineExportManager(
             context = context,
@@ -1112,6 +1120,36 @@ private fun TimelineExportPanel(database: ProjectDatabase, projectId: Long) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("FULL TIMELINE EXPORT", color = StudioText, fontWeight = FontWeight.Bold)
             Text("Combines the clips in timeline order and respects each clip's saved IN/OUT range.", color = StudioMuted, fontSize = 11.sp, lineHeight = 16.sp)
+            Text("OUTPUT PROFILE", color = StudioText, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(854 to 480, 1280 to 720, 1920 to 1080, 3840 to 2160).forEach { size ->
+                    OutlinedButton(
+                        onClick = { exportWidth = size.first; exportHeight = size.second },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 7.dp)
+                    ) { Text("${size.second}p", fontSize = 9.sp) }
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(24, 30, 60).forEach { fps ->
+                    OutlinedButton(
+                        onClick = { exportFps = fps },
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 7.dp)
+                    ) { Text("$fps FPS", fontSize = 9.sp) }
+                }
+                OutlinedButton(
+                    onClick = { exportCodec = if (exportCodec == VideoCodec.H264) VideoCodec.HEVC else VideoCodec.H264 },
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 7.dp)
+                ) { Text(exportCodec.name, fontSize = 9.sp) }
+            }
+            Text("Video bitrate: ${String.format(Locale.US, "%.1f", exportBitrate / 1_000_000f)} Mbps", color = StudioMuted, fontSize = 10.sp)
+            Slider(value = exportBitrate, onValueChange = { exportBitrate = it }, valueRange = 2_000_000f..35_000_000f)
+            OutlinedButton(
+                onClick = { includeExportAudio = !includeExportAudio },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (includeExportAudio) "AUDIO INCLUDED" else "AUDIO EXCLUDED") }
             Button(
                 onClick = {
                     isExporting = true
@@ -1138,7 +1176,18 @@ private fun TimelineExportPanel(database: ProjectDatabase, projectId: Long) {
                                 isExporting = false
                                 status = "Add at least one video clip before exporting."
                             } else {
-                                exporter.start(clips, effects, audioClips, audioTracks, textLayers, keyframes)
+                                exporter.start(
+                                    clips, effects, audioClips, audioTracks, textLayers, keyframes,
+                                    ExportProfile(
+                                        width = exportWidth,
+                                        height = exportHeight,
+                                        frameRate = exportFps,
+                                        videoBitrate = exportBitrate.toInt(),
+                                        videoCodec = exportCodec,
+                                        audioBitrate = 192_000,
+                                        includeAudio = includeExportAudio
+                                    )
+                                )
                                 val activeAudioCount = audioClips.count { clip ->
                                     !clip.muted && clip.volume > 0f &&
                                         audioTracks.any { it.id == clip.trackId && !it.muted }
