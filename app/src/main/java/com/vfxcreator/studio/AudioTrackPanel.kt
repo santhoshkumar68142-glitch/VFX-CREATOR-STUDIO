@@ -45,6 +45,7 @@ private val AudioPanelAccent = Color(0xFF8B5CF6)
 fun AudioTrackPanel(
     database: ProjectDatabase,
     projectId: Long,
+    selectedClipId: Long? = null,
     onImportAudio: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -70,6 +71,11 @@ fun AudioTrackPanel(
     LaunchedEffect(projectId) {
         withContext(Dispatchers.IO) { database.ensureDefaultTracks(projectId) }
         refresh()
+    }
+
+    LaunchedEffect(selectedClipId, clips.size) {
+        val selectedClip = clips.firstOrNull { it.id == selectedClipId }
+        if (selectedClip != null) selectedTrackId = selectedClip.trackId
     }
 
     Surface(color = AudioPanelBackground, shape = RoundedCornerShape(14.dp)) {
@@ -126,10 +132,12 @@ fun AudioTrackPanel(
                 }
                 visibleClips.forEach { clip ->
                     Column(
-                        Modifier.fillMaxWidth().background(AudioPanelCard, RoundedCornerShape(10.dp)).padding(10.dp),
+                        Modifier.fillMaxWidth()
+                            .background(if (clip.id == selectedClipId) Color(0xFF3B2C66) else AudioPanelCard, RoundedCornerShape(10.dp))
+                            .padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        Text(clip.displayName, color = AudioPanelText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text((if (clip.id == selectedClipId) "SELECTED • " else "") + clip.displayName, color = AudioPanelText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         Text("Source ${audioTime(clip.sourceInMs)}–${audioTime(clip.sourceOutMs)} • Duration ${audioTime(clip.sourceDurationMs)}", color = AudioPanelMuted, fontSize = 9.sp)
                         var position by remember(clip.id, clip.timelineStartMs) { mutableStateOf(clip.timelineStartMs.toFloat()) }
                         var volume by remember(clip.id, clip.volume) { mutableStateOf(clip.volume) }
