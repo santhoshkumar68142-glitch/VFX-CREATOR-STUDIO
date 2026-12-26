@@ -542,10 +542,46 @@ private fun EditorScreen(
         }
     }
 
-    Scaffold(containerColor = StudioBackground) { padding ->
+    Scaffold(
+        containerColor = StudioBackground,
+        bottomBar = {
+            Surface(color = StudioBackground, tonalElevation = 8.dp) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        "EDIT", "AUDIO", "TEXT", "ANIMATION", "FILTERS",
+                        "CHROMA", "MASK", "VFX", "TRACKS", "EXPORT"
+                    ).forEach { tool ->
+                        OutlinedButton(
+                            onClick = { activeEditorTool = tool },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (activeEditorTool == tool) Color(0xFF38265F) else Color(0xFF151A27),
+                                contentColor = if (activeEditorTool == tool) Color(0xFFD8C7FF) else StudioText
+                            )
+                        ) {
+                            Text(
+                                when (tool) {
+                                    "ANIMATION" -> "Animate"
+                                    "FILTERS" -> "Effects"
+                                    "CHROMA" -> "Chroma"
+                                    "TRACKS" -> "Layers"
+                                    else -> tool.lowercase().replaceFirstChar { it.uppercase() }
+                                },
+                                fontSize = 11.sp,
+                                fontWeight = if (activeEditorTool == tool) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp, vertical = 10.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp, vertical = 8.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("‹  PROJECTS", color = Color(0xFFB9A5FF), fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onBack).padding(8.dp))
@@ -554,7 +590,7 @@ private fun EditorScreen(
             Text(project.name, color = StudioText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("MEDIA PREVIEW", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             if (player != null) {
-                Box(Modifier.fillMaxWidth().height(230.dp)) {
+                Box(Modifier.fillMaxWidth().height(190.dp)) {
                     if (selectedVideoHidden) {
                         Box(Modifier.fillMaxSize().background(Color(0xFF05070C), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
                             Text("Selected video track is hidden", color = StudioMuted, fontSize = 12.sp)
@@ -570,7 +606,7 @@ private fun EditorScreen(
                 }
             } else {
                 Box(
-                    Modifier.fillMaxWidth().height(230.dp).background(Color(0xFF05070C), RoundedCornerShape(16.dp)),
+                    Modifier.fillMaxWidth().height(190.dp).background(Color(0xFF05070C), RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -727,54 +763,6 @@ private fun EditorScreen(
             OutlinedButton(onClick = onAddVideo, modifier = Modifier.fillMaxWidth()) {
                 Text("＋  ADD ANOTHER VIDEO CLIP")
             }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                listOf(
-                    "EDIT", "AUDIO", "TEXT", "ANIMATION", "FILTERS",
-                    "CHROMA", "MASK", "VFX", "TRACKS", "EXPORT"
-                ).forEach { tool ->
-                    OutlinedButton(
-                        onClick = { activeEditorTool = tool },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (activeEditorTool == tool) Color(0xFF38265F) else Color(0xFF151A27),
-                            contentColor = if (activeEditorTool == tool) Color(0xFFD8C7FF) else StudioText
-                        )
-                    ) {
-                        Text(
-                            when (tool) {
-                                "ANIMATION" -> "Animate"
-                                "FILTERS" -> "Effects"
-                                "CHROMA" -> "Chroma"
-                                "TRACKS" -> "Layers"
-                                else -> tool.lowercase().replaceFirstChar { it.uppercase() }
-                            },
-                            fontSize = 11.sp,
-                            fontWeight = if (activeEditorTool == tool) FontWeight.Bold else FontWeight.Medium
-                        )
-                    }
-                }
-            }
-            Text(
-                when (activeEditorTool) {
-                    "EDIT" -> "Clip editing tools"
-                    "AUDIO" -> "Audio tools"
-                    "TEXT" -> "Text and overlay tools"
-                    "ANIMATION" -> "Keyframe animation"
-                    "FILTERS" -> "Effects, filters, transitions and color"
-                    "CHROMA" -> "Chroma key settings"
-                    "MASK" -> "Mask settings"
-                    "VFX" -> "Advanced creative workspaces"
-                    "TRACKS" -> "Timeline layers and track visibility"
-                    "EXPORT" -> "Export your finished video"
-                    else -> "Editor tools"
-                },
-                color = StudioMuted,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold
-            )
             if (activeEditorTool == "VFX") {
             AdvancedWorkspaceHub(
                 database = database,
