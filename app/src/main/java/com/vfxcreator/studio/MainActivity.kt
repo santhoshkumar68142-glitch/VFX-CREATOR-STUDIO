@@ -428,6 +428,13 @@ private fun EditorScreen(
     var durationMs by remember(player) { mutableStateOf(0L) }
     var isTimelineMode by remember(player) { mutableStateOf(false) }
     val timelineClips = remember(project.id) { mutableStateListOf<ProjectClip>() }
+    val projectTracks = remember(project.id) { mutableStateListOf<StudioTrack>() }
+    val hiddenTrackIds = projectTracks.filter { it.hidden }.map { it.id }.toSet()
+    val visibleTimelineClips = timelineClips.filter { clip ->
+        projectTracks.none { it.type == TrackType.VIDEO && it.index == clip.trackIndex && it.hidden }
+    }
+    val selectedVideoTrackIndex = timelineClips.firstOrNull { it.mediaUri == selectedClipUri }?.trackIndex ?: 0
+    val selectedVideoHidden = projectTracks.any { it.type == TrackType.VIDEO && it.index == selectedVideoTrackIndex && it.hidden }
     val audioClips = remember(project.id) { mutableStateListOf<ProjectAudioClip>() }
     val audioTracks = remember(project.id) { mutableStateListOf<StudioTrack>() }
     val audioMixer = remember(context) { LiveAudioPreviewMixer(context) }
@@ -445,7 +452,7 @@ private fun EditorScreen(
         val listener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 if (isTimelineMode && player != null) {
-                    val activeClip = timelineClips.sortedBy { it.timelineStartMs }
+                    val activeClip = visibleTimelineClips.sortedBy { it.timelineStartMs }
                         .getOrNull(player.currentMediaItemIndex)
                     if (activeClip != null) {
                         playbackSpeed = activeClip.speed.coerceIn(0.25f, 4f)
@@ -476,6 +483,19 @@ private fun EditorScreen(
         player?.setVideoEffects(composeProjectPreviewEffects(savedFilter, savedGrade, savedChroma, savedMask, savedParticles))
         timelineClips.clear()
         timelineClips.addAll(withContext(Dispatchers.IO) { database.getClips(project.id).sortedBy { it.timelineStartMs } })
+        projectTracks.clear()
+        projectTracks.addAll(withContext(Dispatchers.IO) { database.getTracks(project.id) })
+    }
+
+    LaunchedEffect(project.id) {
+        while (true) {
+            val loadedTracks = withContext(Dispatchers.IO) { database.getTracks(project.id) }
+            if (loadedTracks != projectTracks.toList()) {
+                projectTracks.clear()
+                projectTracks.addAll(loadedTracks)
+            }
+            delay(500)
+        }
     }
 
     LaunchedEffect(project.id, audioMixer) {
@@ -495,11 +515,11 @@ private fun EditorScreen(
         }
     }
 
-    LaunchedEffect(player, isTimelineMode, timelineClips.size) {
+    LaunchedEffect(player, isTimelineMode, visibleTimelineClips.size) {
         while (player != null) {
             val activePlayer = player ?: break
-            if (isTimelineMode && timelineClips.isNotEmpty()) {
-                val ordered = timelineClips.sortedBy { it.timelineStartMs }
+            if (isTimelineMode && visibleTimelineClips.isNotEmpty()) {
+                val ordered = visibleTimelineClips.sortedBy { it.timelineStartMs }
                 val itemIndex = activePlayer.currentMediaItemIndex.coerceIn(0, ordered.lastIndex)
                 val activeClip = ordered.getOrNull(itemIndex)
                 val offset = ordered.take(itemIndex).sumOf { it.timelineDurationMs }
@@ -531,12 +551,18 @@ private fun EditorScreen(
             Text("MEDIA PREVIEW", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             if (player != null) {
                 Box(Modifier.fillMaxWidth().height(230.dp)) {
-                    AndroidView(
-                        factory = { viewContext -> PlayerView(viewContext).apply { this.player = player; useController = true } },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    TextOverlayPreview(database = database, projectId = project.id, playheadMs = playheadMs)
-                    TransitionPreviewOverlay(effects = savedVisualEffects, clips = timelineClips, playheadMs = playheadMs, enabled = isTimelineMode)
+                    if (selectedVideoHidden) {
+                        Box(Modifier.fillMaxSize().background(Color(0xFF05070C), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                            Text("Selected video track is hidden", color = StudioMuted, fontSize = 12.sp)
+                        }
+                    } else {
+                        AndroidView(
+                            factory = { viewContext -> PlayerView(viewContext).apply { this.player = player; useController = true } },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        TextOverlayPreview(database = database, projectId = project.id, playheadMs = playheadMs, hiddenTrackIds = hiddenTrackIds)
+                        TransitionPreviewOverlay(effects = savedVisualEffects, clips = visibleTimelineClips, playheadMs = playheadMs, enabled = isTimelineMode)
+                    }
                 }
             } else {
                 Box(
@@ -556,8 +582,10 @@ private fun EditorScreen(
                         scope.launch {
                             try {
                                 val clips = withContext(Dispatchers.IO) { database.getClips(project.id) }
+                                val tracks = withContext(Dispatchers.IO) { database.getTracks(project.id) }
+                                val hiddenVideoIndices = tracks.filter { it.type == TrackType.VIDEO && it.hidden }.map { it.index }.toSet()
                                 val playablePairs = withContext(Dispatchers.IO) {
-                                    clips.sortedBy { it.timelineStartMs }.mapNotNull { clip ->
+                                    clips.filter { it.trackIndex !in hiddenVideoIndices }.sortedBy { it.timelineStartMs }.mapNotNull { clip ->
                                         val sourceEnd = if (clip.sourceOutMs > clip.sourceInMs) {
                                             clip.sourceOutMs
                                         } else {
@@ -609,7 +637,7 @@ private fun EditorScreen(
                         onValueChange = { value ->
                             playheadMs = value.toLong()
                             if (isTimelineMode) {
-                                TimelineVisualEffects.resolveSeek(timelineClips, playheadMs)?.let { (index, itemPositionMs) ->
+                                TimelineVisualEffects.resolveSeek(visibleTimelineClips, playheadMs)?.let { (index, itemPositionMs) ->
                                     player.seekTo(index, itemPositionMs)
                                 }
                             } else {
@@ -875,7 +903,7 @@ private fun TrackManagerPanel(database: ProjectDatabase, projectId: Long) {
                                         database.updateTrackState(track.id, track.muted, !track.hidden, track.locked)
                                     }
                                     refreshTracks()
-                                    status = if (track.hidden) "Track made visible." else "Track hidden from timeline MP4 export; live preview visibility is not connected yet."
+                                    status = if (track.hidden) "Track made visible in preview and export." else "Track hidden from live preview and timeline MP4 export."
                                 }
                             }.padding(6.dp)
                         )
