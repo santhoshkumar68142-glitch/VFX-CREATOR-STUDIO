@@ -879,7 +879,7 @@ private fun TrackManagerPanel(database: ProjectDatabase, projectId: Long) {
                                 }
                             }.padding(6.dp)
                         )
-                    )
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
