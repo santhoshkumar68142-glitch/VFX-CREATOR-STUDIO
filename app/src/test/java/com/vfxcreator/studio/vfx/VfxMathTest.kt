@@ -26,12 +26,19 @@ class VfxMathTest {
     }
 
     @Test
-    fun greenSpillIsReducedWithoutChangingOtherChannels() {
+    fun greenSpillIsReducedNearTheKeyColor() {
         val input = RgbColor(0.2f, 0.8f, 0.3f)
-        val output = ChromaKeyMath.suppressSpill(input, 0f, 1f, 0f, 1f)
+        val output = ChromaKeyMath.suppressSpill(input, 0f, 1f, 0f, 1f, keyInfluence = 1f)
         assertEquals(0.3f, output.green, 0.0001f)
         assertEquals(input.red, output.red, 0.0001f)
         assertEquals(input.blue, output.blue, 0.0001f)
+    }
+
+    @Test
+    fun foregroundGreenIsPreservedWhenItIsNotNearTheKeyColor() {
+        val input = RgbColor(0.2f, 0.8f, 0.3f)
+        val output = ChromaKeyMath.suppressSpill(input, 0f, 1f, 0f, 1f, keyInfluence = 0f)
+        assertEquals(input, output)
     }
 
     @Test
