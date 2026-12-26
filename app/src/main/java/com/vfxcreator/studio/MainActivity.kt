@@ -12,6 +12,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -401,6 +404,7 @@ private fun EditorScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var activeEditorTool by remember(project.id) { mutableStateOf("EDIT") }
     var selectedClipUri by remember(project.id, project.mediaUri) { mutableStateOf(project.mediaUri) }
     var selectedClipStartMs by remember(project.id) { mutableStateOf(0L) }
     var timelinePlaybackStatus by remember(project.id) { mutableStateOf("Ready to play the full timeline.") }
@@ -540,7 +544,7 @@ private fun EditorScreen(
 
     Scaffold(containerColor = StudioBackground) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).padding(16.dp),
+            Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp, vertical = 10.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -723,6 +727,55 @@ private fun EditorScreen(
             OutlinedButton(onClick = onAddVideo, modifier = Modifier.fillMaxWidth()) {
                 Text("＋  ADD ANOTHER VIDEO CLIP")
             }
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf(
+                    "EDIT", "AUDIO", "TEXT", "ANIMATION", "FILTERS",
+                    "CHROMA", "MASK", "VFX", "TRACKS", "EXPORT"
+                ).forEach { tool ->
+                    OutlinedButton(
+                        onClick = { activeEditorTool = tool },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (activeEditorTool == tool) Color(0xFF38265F) else Color(0xFF151A27),
+                            contentColor = if (activeEditorTool == tool) Color(0xFFD8C7FF) else StudioText
+                        )
+                    ) {
+                        Text(
+                            when (tool) {
+                                "ANIMATION" -> "Animate"
+                                "FILTERS" -> "Effects"
+                                "CHROMA" -> "Chroma"
+                                "TRACKS" -> "Layers"
+                                else -> tool.lowercase().replaceFirstChar { it.uppercase() }
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = if (activeEditorTool == tool) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                }
+            }
+            Text(
+                when (activeEditorTool) {
+                    "EDIT" -> "Clip editing tools"
+                    "AUDIO" -> "Audio tools"
+                    "TEXT" -> "Text and overlay tools"
+                    "ANIMATION" -> "Keyframe animation"
+                    "FILTERS" -> "Effects, filters, transitions and color"
+                    "CHROMA" -> "Chroma key settings"
+                    "MASK" -> "Mask settings"
+                    "VFX" -> "Advanced creative workspaces"
+                    "TRACKS" -> "Timeline layers and track visibility"
+                    "EXPORT" -> "Export your finished video"
+                    else -> "Editor tools"
+                },
+                color = StudioMuted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (activeEditorTool == "VFX") {
             AdvancedWorkspaceHub(
                 database = database,
                 projectId = project.id,
@@ -739,11 +792,26 @@ private fun EditorScreen(
                     scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
                 }
             )
+            }
+
             Text("TIMELINE", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            if (activeEditorTool == "TRACKS") {
             TrackManagerPanel(database = database, projectId = project.id)
+            }
+
+            if (activeEditorTool == "AUDIO") {
             AudioTrackPanel(database = database, projectId = project.id, onImportAudio = onImportAudio)
+            }
+
+            if (activeEditorTool == "TEXT") {
             TextOverlayStudioPanel(database = database, projectId = project.id, playheadMs = playheadMs, defaultDurationMs = durationMs.takeIf { it > 0L } ?: 3000L)
+            }
+
+            if (activeEditorTool == "ANIMATION") {
             KeyframeAnimationPanel(database = database, projectId = project.id, playheadMs = playheadMs)
+            }
+
+            if (activeEditorTool == "FILTERS") {
             TimelineVisualEffectsPanel(
                 database = database,
                 projectId = project.id,
@@ -775,6 +843,9 @@ private fun EditorScreen(
                     scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
                 }
             )
+            }
+
+            if (activeEditorTool == "CHROMA") {
             ChromaKeyPanel(
                 database = database,
                 projectId = project.id,
@@ -791,6 +862,9 @@ private fun EditorScreen(
                     scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
                 }
             )
+            }
+
+            if (activeEditorTool == "MASK") {
             MaskEffectPanel(
                 database = database,
                 projectId = project.id,
@@ -807,7 +881,10 @@ private fun EditorScreen(
                     scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
                 }
             )
+            }
+
             if (videoUri != null) {
+                if (activeEditorTool == "EDIT") {
                 ClipTimelinePanel(
                     database = database,
                     projectId = project.id,
@@ -824,7 +901,13 @@ private fun EditorScreen(
                         player?.volume = if (isMuted) 0f else previewVolume
                     }
                 )
+                }
+
+                if (activeEditorTool == "EXPORT") {
                 TimelineExportPanel(database = database, projectId = project.id)
+                }
+
+                if (activeEditorTool == "EDIT") {
                 ClipTrimPanel(
                     videoUri = videoUri,
                     player = player,
@@ -832,6 +915,8 @@ private fun EditorScreen(
                     initialEndMs = project.trimEndMs,
                     onSave = onSaveTrim
                 )
+                }
+
             } else {
                 Surface(color = StudioSurface, shape = RoundedCornerShape(14.dp)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
