@@ -730,9 +730,9 @@ private fun EditorScreen(
                     val filter = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_FILTER_KEY }
                         ?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
                     val grade = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY }
-                        ?.let { TimelineVisualEffects.parseGrade(it.parametersJson) }
+                        ?.let { TimelineVisualEffects.parseGradeFull(it.parametersJson) }
                     val filterEffects = filter?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) } ?: emptyList()
-                    val gradeEffects = grade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second) } ?: emptyList()
+                    val gradeEffects = grade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second, it.third) } ?: emptyList()
                     player?.setVideoEffects(filterEffects + gradeEffects + listOfNotNull(chroma))
                     scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
                 }
