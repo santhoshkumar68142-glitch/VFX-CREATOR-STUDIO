@@ -19,19 +19,21 @@ data class MaskEffectSettings(
     val centerX: Float = 0.5f,
     val centerY: Float = 0.5f,
     val width: Float = 0.42f,
-    val height: Float = 0.42f
+    val height: Float = 0.42f,
+    val rotationDegrees: Float = 0f
 ) {
     fun normalized() = copy(
         feather = feather.coerceIn(0f, 0.5f),
         centerX = centerX.coerceIn(0f, 1f),
         centerY = centerY.coerceIn(0f, 1f),
         width = width.coerceIn(0.05f, 1f),
-        height = height.coerceIn(0.05f, 1f)
+        height = height.coerceIn(0.05f, 1f),
+        rotationDegrees = ((rotationDegrees % 360f) + 360f) % 360f
     )
 
     fun encode(): String {
         val safe = normalized()
-        return "${safe.shape.name}|${safe.feather}|${if (safe.inverted) 1 else 0}|${safe.centerX}|${safe.centerY}|${safe.width}|${safe.height}"
+        return "${safe.shape.name}|${safe.feather}|${if (safe.inverted) 1 else 0}|${safe.centerX}|${safe.centerY}|${safe.width}|${safe.height}|${safe.rotationDegrees}"
     }
 
     companion object {
@@ -44,7 +46,8 @@ data class MaskEffectSettings(
             val centerY = p.getOrNull(4)?.toFloatOrNull() ?: return null
             val width = p.getOrNull(5)?.toFloatOrNull() ?: return null
             val height = p.getOrNull(6)?.toFloatOrNull() ?: return null
-            return MaskEffectSettings(shape, feather, inverted, centerX, centerY, width, height).normalized()
+            val rotation = p.getOrNull(7)?.toFloatOrNull() ?: 0f
+            return MaskEffectSettings(shape, feather, inverted, centerX, centerY, width, height, rotation).normalized()
         }
     }
 }
@@ -78,6 +81,7 @@ private class MaskShaderProgram(
             program.setFloatsUniform("uTexTransformationMatrix", identity)
             program.setFloatsUniform("uMaskCenter", floatArrayOf(settings.centerX, settings.centerY))
             program.setFloatsUniform("uMaskScale", floatArrayOf(settings.width, settings.height))
+            program.setFloatUniform("uMaskRotation", Math.toRadians(settings.rotationDegrees.toDouble()).toFloat())
             program.setFloatUniform("uFeather", settings.feather)
             program.setFloatUniform("uInvert", if (settings.inverted) 1f else 0f)
             program.setIntUniform("uMaskShape", settings.shape.ordinal)
