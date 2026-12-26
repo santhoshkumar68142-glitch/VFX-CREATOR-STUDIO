@@ -133,6 +133,8 @@ fun AudioTrackPanel(
                         Text("Source ${audioTime(clip.sourceInMs)}–${audioTime(clip.sourceOutMs)} • Duration ${audioTime(clip.sourceDurationMs)}", color = AudioPanelMuted, fontSize = 9.sp)
                         var position by remember(clip.id, clip.timelineStartMs) { mutableStateOf(clip.timelineStartMs.toFloat()) }
                         var volume by remember(clip.id, clip.volume) { mutableStateOf(clip.volume) }
+                        var fadeIn by remember(clip.id, clip.fadeInMs) { mutableStateOf(clip.fadeInMs.toFloat()) }
+                        var fadeOut by remember(clip.id, clip.fadeOutMs) { mutableStateOf(clip.fadeOutMs.toFloat()) }
                         var sourceIn by remember(clip.id, clip.sourceInMs) { mutableStateOf(clip.sourceInMs.toFloat()) }
                         var sourceOut by remember(clip.id, clip.sourceOutMs) { mutableStateOf(clip.sourceOutMs.toFloat()) }
                         val sourceMaximum = clip.sourceOutMs.coerceAtLeast(1L).toFloat()
@@ -193,6 +195,25 @@ fun AudioTrackPanel(
                                 }
                             )
                         }
+                        Text("Fade IN: ${(fadeIn / 1000f).formatAudioSeconds()} sec", color = AudioPanelMuted, fontSize = 10.sp)
+                        Slider(value = fadeIn.coerceIn(0f, clip.sourceDurationMs.toFloat()),
+                            onValueChange = { fadeIn = it },
+                            valueRange = 0f..clip.sourceDurationMs.coerceAtLeast(1L).toFloat())
+                        Text("Fade OUT: ${(fadeOut / 1000f).formatAudioSeconds()} sec", color = AudioPanelMuted, fontSize = 10.sp)
+                        Slider(value = fadeOut.coerceIn(0f, clip.sourceDurationMs.toFloat()),
+                            onValueChange = { fadeOut = it },
+                            valueRange = 0f..clip.sourceDurationMs.coerceAtLeast(1L).toFloat())
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    database.updateAudioClip(projectId, clip.id, position.toLong(),
+                                        clip.sourceInMs, clip.sourceOutMs, volume, clip.muted,
+                                        fadeIn.toLong(), fadeOut.toLong())
+                                }
+                                refresh()
+                                status = "Audio fade-in / fade-out saved."
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Save Fade Settings", fontSize = 10.sp) }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             OutlinedButton(
                                 onClick = {
@@ -240,6 +261,8 @@ fun AudioTrackPanel(
         }
     }
 }
+
+private fun Float.formatAudioSeconds(): String = String.format(java.util.Locale.getDefault(), "%.1f", this)
 
 private fun audioTime(milliseconds: Long): String {
     val seconds = milliseconds.coerceAtLeast(0L) / 1000L
