@@ -65,7 +65,7 @@ private class ChromaKeyShaderProgram(
     init {
         val settings = effect.normalized()
         try {
-            program = GlProgram(context, R.raw.vfx_transform_vertex, R.raw.vfx_chroma_key_fragment)
+            program = GlProgram(context, "shaders/vfx_transform_vertex.glsl", "shaders/vfx_chroma_key_fragment.glsl")
             program.setBufferAttribute(
                 "aFramePosition",
                 GlUtil.getNormalizedCoordinateBounds(),
