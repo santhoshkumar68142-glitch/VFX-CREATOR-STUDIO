@@ -82,21 +82,39 @@ object TimelineVisualEffects {
         }
     }
 
+    /**
+     * Resolves an absolute timeline position to the active clip and its source timestamp.
+     * Clips are placed at timelineStartMs (not concatenated), so gaps remain gaps and
+     * overlapping tracks resolve to the visually uppermost track.
+     */
     fun resolveSeek(clips: List<ProjectClip>, timelinePositionMs: Long): Pair<Int, Long>? {
-        if (clips.isEmpty()) return null
-        val ordered = clips.sortedBy { it.timelineStartMs }
-        var offset = 0L
-        ordered.forEachIndexed { index, clip ->
+        if (clips.isEmpty() || timelinePositionMs < 0L) return null
+        val ordered = clips.sortedWith(
+            compareBy<ProjectClip> { it.trackIndex }
+                .thenBy { it.timelineStartMs }
+                .thenBy { it.id }
+        )
+        val active = ordered.mapIndexedNotNull { index, clip ->
             val sourceLength = (clip.sourceOutMs - clip.sourceInMs).coerceAtLeast(0L)
             val speed = clip.speed.coerceIn(0.25f, 4f)
             val timelineLength = (sourceLength / speed).toLong()
-            if (timelinePositionMs < offset + timelineLength || index == ordered.lastIndex) {
-                val localTimelineMs = (timelinePositionMs - offset).coerceIn(0L, timelineLength)
-                return index to (localTimelineMs * speed).toLong().coerceIn(0L, sourceLength)
+            val start = clip.timelineStartMs.coerceAtLeast(0L)
+            val end = start + timelineLength
+            if (timelineLength > 0L && timelinePositionMs >= start && timelinePositionMs < end) {
+                Triple(index, clip, speed)
+            } else {
+                null
             }
-            offset += timelineLength
-        }
-        return null
+        }.maxWithOrNull(
+            compareBy<Triple<Int, ProjectClip, Float>> { it.second.trackIndex }
+                .thenBy { it.second.timelineStartMs }
+                .thenBy { it.second.id }
+        ) ?: return null
+
+        val localTimelineMs = timelinePositionMs - active.second.timelineStartMs.coerceAtLeast(0L)
+        val sourceOffsetMs = (localTimelineMs * active.third).toLong()
+            .coerceIn(0L, active.second.sourceDurationMs)
+        return active.first to (active.second.sourceInMs + sourceOffsetMs)
     }
 
     @UnstableApi
