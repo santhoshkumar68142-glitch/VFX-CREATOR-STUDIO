@@ -49,6 +49,7 @@ fun TimelineVisualEffectsPanel(
     database: ProjectDatabase,
     projectId: Long,
     onFilterApplied: (VideoFilterPreset, Float) -> Unit,
+    onGradeApplied: (Float, Float) -> Unit,
     onEffectsChanged: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
@@ -56,6 +57,8 @@ fun TimelineVisualEffectsPanel(
     val effects = remember(projectId) { mutableStateListOf<StudioEffect>() }
     var preset by remember(projectId) { mutableStateOf(VideoFilterPreset.NONE) }
     var strength by remember(projectId) { mutableStateOf(1f) }
+    var gradeExposure by remember(projectId) { mutableStateOf(0f) }
+    var gradeContrast by remember(projectId) { mutableStateOf(1f) }
     var transitionType by remember(projectId) { mutableStateOf(TimelineTransitionType.FADE_BLACK) }
     var transitionDuration by remember(projectId) { mutableStateOf(600f) }
     var selectedPairIndex by remember(projectId) { mutableStateOf(0) }
@@ -70,6 +73,10 @@ fun TimelineVisualEffectsPanel(
             val parsed = savedFilter?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
             preset = parsed?.first ?: VideoFilterPreset.NONE
             strength = parsed?.second ?: 1f
+            val savedGrade = loaded.firstOrNull { it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY && it.enabled }
+                ?.let { TimelineVisualEffects.parseGrade(it.parametersJson) }
+            gradeExposure = savedGrade?.first ?: 0f
+            gradeContrast = savedGrade?.second ?: 1f
             clips.clear()
             clips.addAll(withContext(Dispatchers.IO) { database.getClips(projectId).sortedBy { it.timelineStartMs } })
         }
@@ -142,6 +149,48 @@ fun TimelineVisualEffectsPanel(
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = VisualAccent)
             ) { Text("APPLY FILTER") }
+
+            Text("COLOR GRADING • GPU PREVIEW / EXPORT", color = VisualText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Exposure", color = VisualMuted, fontSize = 10.sp)
+                Text(String.format(java.util.Locale.US, "%.2f EV", gradeExposure), color = VisualText, fontSize = 10.sp)
+            }
+            Slider(value = gradeExposure, onValueChange = { gradeExposure = it }, valueRange = -4f..4f)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Contrast", color = VisualMuted, fontSize = 10.sp)
+                Text("${(gradeContrast * 100).toInt()}%", color = VisualText, fontSize = 10.sp)
+            }
+            Slider(value = gradeContrast, onValueChange = { gradeContrast = it }, valueRange = 0f..3f)
+            Button(
+                onClick = {
+                    scope.launch {
+                        try {
+                            if (gradeExposure == 0f && gradeContrast == 1f) {
+                                val old = withContext(Dispatchers.IO) {
+                                    database.getEffects(projectId).firstOrNull { it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY }
+                                }
+                                if (old != null) withContext(Dispatchers.IO) { database.deleteProjectEffect(projectId, old.id) }
+                            } else {
+                                withContext(Dispatchers.IO) {
+                                    database.upsertProjectEffect(
+                                        projectId,
+                                        TimelineVisualEffects.GLOBAL_GRADE_KEY,
+                                        TimelineVisualEffects.encodeGrade(gradeExposure, gradeContrast)
+                                    )
+                                }
+                            }
+                            onGradeApplied(gradeExposure, gradeContrast)
+                            refresh()
+                            onEffectsChanged()
+                            status = "Exposure and contrast saved for preview and full MP4 export."
+                        } catch (error: Exception) {
+                            status = "Could not save color grade: ${error.localizedMessage ?: "unknown error"}"
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = VisualAccent)
+            ) { Text("APPLY COLOR GRADE") }
 
             Text("CLIP TRANSITIONS", color = VisualText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             if (pairs.isEmpty()) {
