@@ -1,9 +1,9 @@
 package com.vfxcreator.studio.threeD
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
-import kotlin.test.assertTrue
+import org.junit.Test
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 
 class ObjMeshLoaderTest {
     @Test
@@ -56,7 +56,7 @@ class ObjMeshLoaderTest {
 
     @Test
     fun rejectsFileWithoutFaces() {
-        assertFailsWith<IllegalArgumentException> {
+        assertThrows(IllegalArgumentException::class.java) {
             ObjMeshLoader.parse("v 0 0 0\nv 1 0 0\nv 0 1 0")
         }
     }
