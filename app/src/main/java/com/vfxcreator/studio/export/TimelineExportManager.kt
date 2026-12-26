@@ -154,7 +154,7 @@ class TimelineExportManager(
                 )
                 val overlays = mutableListOf<androidx.media3.effect.TextureOverlay>()
                 renderTextLayers.filter { layer ->
-                    (layer.type == LayerType.TEXT || layer.type == LayerType.STICKER) && layer.durationMs > 0L
+                    (layer.type == LayerType.TEXT || layer.type == LayerType.STICKER) && layer.durationMs >= 0L
                 }.forEach { layer ->
                     overlays += TimelineTextOverlay(
                         layer = layer,
