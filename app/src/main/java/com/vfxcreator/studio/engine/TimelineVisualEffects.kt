@@ -5,6 +5,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
 import androidx.media3.effect.RgbFilter
+import androidx.media3.effect.HslAdjustment
 import com.vfxcreator.studio.data.ProjectClip
 import com.vfxcreator.studio.data.StudioEffect
 
@@ -34,15 +35,23 @@ object TimelineVisualEffects {
     fun encodeFilter(preset: VideoFilterPreset, strength: Float): String =
         "${preset.name}|${normalizeStrength(strength)}"
 
-    fun encodeGrade(exposure: Float, contrast: Float): String =
-        "${exposure.coerceIn(-4f, 4f)}|${contrast.coerceIn(0f, 3f)}"
+    fun encodeGrade(exposure: Float, contrast: Float, saturation: Float = 1f): String =
+        "${exposure.coerceIn(-4f, 4f)}|${contrast.coerceIn(0f, 3f)}|${saturation.coerceIn(0f, 2f)}"
 
-    fun parseGrade(parameters: String): Pair<Float, Float>? {
+    fun parseGradeFull(parameters: String): Triple<Float, Float, Float>? {
         val parts = parameters.split("|")
         val exposure = parts.getOrNull(0)?.toFloatOrNull() ?: return null
         val contrast = parts.getOrNull(1)?.toFloatOrNull() ?: return null
-        return exposure.coerceIn(-4f, 4f) to contrast.coerceIn(0f, 3f)
+        val saturation = parts.getOrNull(2)?.toFloatOrNull() ?: 1f
+        return Triple(
+            exposure.coerceIn(-4f, 4f),
+            contrast.coerceIn(0f, 3f),
+            saturation.coerceIn(0f, 2f)
+        )
     }
+
+    fun parseGrade(parameters: String): Pair<Float, Float>? =
+        parseGradeFull(parameters)?.let { it.first to it.second }
 
     fun encodeTransition(transition: TimelineTransition): String =
         "${transition.fromClipId}|${transition.toClipId}|${transition.type.name}|${transition.durationMs.coerceIn(0L, 5000L)}"
@@ -91,12 +100,17 @@ object TimelineVisualEffects {
     }
 
     @UnstableApi
-    fun buildGradeVideoEffects(exposure: Float, contrast: Float): List<Effect> {
+    fun buildGradeVideoEffects(exposure: Float, contrast: Float, saturation: Float = 1f): List<Effect> {
         val safeExposure = exposure.coerceIn(-4f, 4f)
         val safeContrast = contrast.coerceIn(0f, 3f)
+        val safeSaturation = saturation.coerceIn(0f, 2f)
         val effects = mutableListOf<Effect>()
         if (kotlin.math.abs(safeExposure) > 0.001f) effects += Brightness((safeExposure / 4f).coerceIn(-1f, 1f))
         if (kotlin.math.abs(safeContrast - 1f) > 0.001f) effects += Contrast((safeContrast - 1f).coerceIn(-1f, 1f))
+        val saturationAdjustment = (safeSaturation - 1f) * 100f
+        if (kotlin.math.abs(saturationAdjustment) > 0.001f) {
+            effects += HslAdjustment.Builder().adjustSaturation(saturationAdjustment).build()
+        }
         return effects
     }
 
