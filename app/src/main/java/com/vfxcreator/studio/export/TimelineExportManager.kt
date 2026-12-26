@@ -43,6 +43,8 @@ import com.vfxcreator.studio.engine.AudioEnvelope
 import com.vfxcreator.studio.data.StudioTrack
 import com.vfxcreator.studio.engine.AudioTrackEngine
 import com.vfxcreator.studio.vfx.ChromaKeyEffect
+import com.vfxcreator.studio.vfx.ParticleOverlay
+import com.vfxcreator.studio.vfx.ParticleSettings
 import java.io.File
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
@@ -165,6 +167,11 @@ class TimelineExportManager(
                             )
                         }
                     }
+                val particleSettings = effects.firstOrNull { it.enabled && it.type == "global_particles" }
+                    ?.let { ParticleSettings.parse(it.parametersJson) }
+                if (particleSettings != null) {
+                    overlays += ParticleOverlay(particleSettings, clip.timelineStartMs)
+                }
                 if (overlays.isNotEmpty()) clipVideoEffects += OverlayEffect(overlays)
                 EditedMediaItem.Builder(mediaItem)
                     .setFrameRate(renderProfile.frameRate)
