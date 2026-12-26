@@ -7,8 +7,8 @@ import org.junit.Test
 
 class ParticleSettingsTest {
     @Test fun settingsRoundTripAndClamp() {
-        val encoded = ParticleSettings(500, 40f, 9000L, 2f, ParticleStyle.SNOW).encode()
-        val parsed = ParticleSettings.parse(encoded)
+        val encoded = ParticleOverlaySettings(500, 40f, 9000L, 2f, ParticleStyle.SNOW).encode()
+        val parsed = ParticleOverlaySettings.parse(encoded)
         assertNotNull(parsed)
         assertEquals(180, parsed!!.emissionRate)
         assertEquals(24f, parsed.particleSize, 0.0001f)
@@ -18,6 +18,6 @@ class ParticleSettingsTest {
     }
 
     @Test fun malformedParticleSettingsAreRejected() {
-        assertNull(ParticleSettings.parse("bad|settings"))
+        assertNull(ParticleOverlaySettings.parse("bad|settings"))
     }
 }
