@@ -1226,9 +1226,8 @@ private fun TimelineExportPanel(database: ProjectDatabase, projectId: Long) {
                             val clips = withContext(Dispatchers.IO) { database.getClips(projectId) }
                             val effects = withContext(Dispatchers.IO) { database.getEffects(projectId) }
                             val audioClips = withContext(Dispatchers.IO) { database.getAudioClips(projectId) }
-                            val audioTracks = withContext(Dispatchers.IO) {
-                                database.getTracks(projectId).filter { it.type == TrackType.AUDIO }
-                            }
+                            val allTracks = withContext(Dispatchers.IO) { database.getTracks(projectId) }
+                            val audioTracks = allTracks.filter { it.type == TrackType.AUDIO }
                             val textLayers = withContext(Dispatchers.IO) {
                                 database.getLayers(projectId).filter { it.type == LayerType.TEXT || it.type == LayerType.STICKER }
                             }
@@ -1252,7 +1251,8 @@ private fun TimelineExportPanel(database: ProjectDatabase, projectId: Long) {
                                         videoCodec = exportCodec,
                                         audioBitrate = exportAudioBitrate.toInt(),
                                         includeAudio = includeExportAudio
-                                    )
+                                    ),
+                                    tracks = allTracks
                                 )
                                 val activeAudioCount = audioClips.count { clip ->
                                     !clip.muted && clip.volume > 0f &&
