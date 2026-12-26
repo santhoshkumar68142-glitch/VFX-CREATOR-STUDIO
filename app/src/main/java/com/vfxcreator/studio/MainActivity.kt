@@ -215,14 +215,18 @@ private fun VfxCreatorHome(database: ProjectDatabase) {
     }
 
     val workspaces = listOf(
-        Workspace("Video Editor", "Import and preview video clips", "IN DEVELOPMENT"),
-        Workspace("Advanced VFX", "Masks, chroma key and compositing", "PLANNED"),
-        Workspace("3D & CGI", "Models, materials, lighting and animation", "PLANNED"),
-        Workspace("Motion Graphics", "Animated text, shapes and keyframes", "PLANNED"),
-        Workspace("Audio Studio", "Multitrack audio and sound design", "PLANNED"),
-        Workspace("Color Grading", "Color wheels, curves and LUT workflow", "PLANNED"),
-        Workspace("AI Creative Tools", "Captions and assisted editing", "PLANNED"),
-        Workspace("Export Center", "Render settings and output management", "PLANNED")
+        Workspace("Home Studio", "Projects and recent work", "AVAILABLE"),
+        Workspace("Video Editing Studio", "Import, preview and multi-clip timeline", "AVAILABLE"),
+        Workspace("Advanced VFX Studio", "Masks, chroma key and compositing", "FOUNDATION"),
+        Workspace("3D & CGI Studio", "Models, materials, lighting and animation", "FOUNDATION"),
+        Workspace("Motion Graphics Studio", "Text, stickers and keyframes", "PREVIEW"),
+        Workspace("Color Grading Studio", "Exposure, contrast and color controls", "FOUNDATION"),
+        Workspace("Audio Studio", "Multitrack audio, mixer and fades", "AVAILABLE"),
+        Workspace("AI Creative Studio", "Assisted editing entry points", "PLANNED"),
+        Workspace("Simulation & Effects Lab", "Particles and physics foundations", "FOUNDATION"),
+        Workspace("Assets & Templates Library", "Reusable media and templates", "PLANNED"),
+        Workspace("Export & Render Center", "MP4 output and render profiles", "FOUNDATION"),
+        Workspace("Settings & Project Management", "Project storage and preferences", "AVAILABLE")
     )
 
     LaunchedEffect(database) {
@@ -683,6 +687,7 @@ private fun EditorScreen(
             OutlinedButton(onClick = onAddVideo, modifier = Modifier.fillMaxWidth()) {
                 Text("＋  ADD ANOTHER VIDEO CLIP")
             }
+            AdvancedWorkspaceHub()
             Text("TIMELINE", color = StudioMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             TrackManagerPanel(database = database, projectId = project.id)
             AudioTrackPanel(database = database, projectId = project.id, onImportAudio = onImportAudio)
