@@ -6,6 +6,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaItem.ClippingConfiguration
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.vfxcreator.studio.data.AudioMixSettings
 import com.vfxcreator.studio.data.ProjectAudioClip
 import com.vfxcreator.studio.data.StudioTrack
 import kotlin.math.abs
@@ -120,11 +121,13 @@ class LiveAudioPreviewMixer(context: Context) {
 
             entry.player.setPlaybackSpeed(safeSpeed)
             val trackMuted = track?.muted ?: false
-            entry.player.volume = if (clip.muted || trackMuted) {
-                0f
-            } else {
-                clip.volume.coerceIn(0f, 1f)
-            }
+            val envelopeGain = AudioEnvelope.gainAt(
+                expectedSourceMs,
+                clip.sourceDurationMs,
+                AudioMixSettings(gain = clip.volume, fadeInMs = clip.fadeInMs,
+                    fadeOutMs = clip.fadeOutMs, muted = clip.muted || trackMuted)
+            )
+            entry.player.volume = envelopeGain.coerceIn(0f, 1f)
 
             if (videoIsPlaying) {
                 if (!entry.player.isPlaying) entry.player.play()
