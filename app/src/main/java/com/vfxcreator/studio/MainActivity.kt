@@ -409,6 +409,7 @@ private fun EditorScreen(
     var activeEditorTool by remember(project.id) { mutableStateOf("EDIT") }
     var selectedClipUri by remember(project.id, project.mediaUri) { mutableStateOf(project.mediaUri) }
     var selectedClipStartMs by remember(project.id) { mutableStateOf(0L) }
+    var selectedAudioClipId by remember(project.id) { mutableStateOf<Long?>(null) }
     var timelinePlaybackStatus by remember(project.id) { mutableStateOf("Ready to play the full timeline.") }
     val videoUri = selectedClipUri?.let(Uri::parse)
     val player = remember(videoUri) {
@@ -632,6 +633,11 @@ private fun EditorScreen(
                         previewVolume = clip.volume.coerceIn(0f, 1f)
                         player?.setPlaybackSpeed(playbackSpeed)
                         player?.volume = if (isMuted) 0f else previewVolume
+                    },
+                    selectedAudioClipId = selectedAudioClipId,
+                    onSelectAudioClip = { audioClip ->
+                        selectedAudioClipId = audioClip.id
+                        activeEditorTool = "AUDIO"
                     }
                 )
             }
@@ -808,7 +814,7 @@ private fun EditorScreen(
             }
 
             if (activeEditorTool == "AUDIO") {
-            AudioTrackPanel(database = database, projectId = project.id, onImportAudio = onImportAudio)
+            AudioTrackPanel(database = database, projectId = project.id, selectedClipId = selectedAudioClipId, onImportAudio = onImportAudio)
             }
 
             if (activeEditorTool == "TEXT") {
@@ -1032,7 +1038,9 @@ private fun ClipTimelinePanel(
     player: ExoPlayer?,
     playheadMs: Long,
     durationMs: Long,
-    onSelectClip: (ProjectClip) -> Unit
+    onSelectClip: (ProjectClip) -> Unit,
+    selectedAudioClipId: Long?,
+    onSelectAudioClip: (ProjectAudioClip) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val clips = remember(projectId) { mutableStateListOf<ProjectClip>() }
@@ -1040,6 +1048,7 @@ private fun ClipTimelinePanel(
     val audioTracks = remember(projectId) { mutableStateListOf<StudioTrack>() }
     val audioClips = remember(projectId) { mutableStateListOf<ProjectAudioClip>() }
     var selectedClipId by remember(projectId) { mutableStateOf<Long?>(null) }
+    var activeAudioClipId by remember(projectId) { mutableStateOf<Long?>(selectedAudioClipId) }
     var status by remember(projectId) { mutableStateOf("Select a clip, then split, reorder or delete it.") }
 
     fun refresh() {
@@ -1055,6 +1064,9 @@ private fun ClipTimelinePanel(
             audioTracks.addAll(loadedTracks.filter { it.type == TrackType.AUDIO })
             audioClips.clear()
             audioClips.addAll(loadedAudio)
+            if (activeAudioClipId == null || loadedAudio.none { it.id == activeAudioClipId }) {
+                activeAudioClipId = selectedAudioClipId?.takeIf { id -> loadedAudio.any { it.id == id } } ?: loadedAudio.firstOrNull()?.id
+            }
             if (selectedClipId == null || updated.none { it.id == selectedClipId }) {
                 val firstClip = updated.firstOrNull()
                 selectedClipId = firstClip?.id
@@ -1076,6 +1088,9 @@ private fun ClipTimelinePanel(
             audioTracks.addAll(loadedTracks.filter { it.type == TrackType.AUDIO })
             audioClips.clear()
             audioClips.addAll(loadedAudio)
+            if (activeAudioClipId == null || loadedAudio.none { it.id == activeAudioClipId }) {
+                activeAudioClipId = selectedAudioClipId?.takeIf { id -> loadedAudio.any { it.id == id } } ?: loadedAudio.firstOrNull()?.id
+            }
             if (selectedClipId == null || updated.none { it.id == selectedClipId }) {
                 selectedClipId = updated.firstOrNull()?.id
             }
@@ -1164,7 +1179,7 @@ private fun ClipTimelinePanel(
                     }
                 }
                 Text(
-                    "Tap a clip block to select it. Block length represents its timeline duration; empty space represents a gap.",
+                    "Tap a video or audio block to select it. Audio selection opens its controls in the AUDIO tool. Block length represents timeline duration; empty space represents a gap.",
                     color = StudioMuted,
                     fontSize = 9.sp,
                     lineHeight = 13.sp
@@ -1198,11 +1213,22 @@ private fun ClipTimelinePanel(
                                     Column(
                                         Modifier.width((audio.sourceDurationMs.coerceAtLeast(1800L) / 1000f * 22f).coerceIn(72f, 280f).dp)
                                             .height(42.dp)
-                                            .background(if (audio.muted || track.muted) Color(0xFF46505D) else Color(0xFF176B59), RoundedCornerShape(7.dp))
+                                            .background(
+                                                when {
+                                                    audio.id == activeAudioClipId -> Color(0xFF8B5CF6)
+                                                    audio.muted || track.muted -> Color(0xFF46505D)
+                                                    else -> Color(0xFF176B59)
+                                                },
+                                                RoundedCornerShape(7.dp)
+                                            )
+                                            .clickable {
+                                                activeAudioClipId = audio.id
+                                                onSelectAudioClip(audio)
+                                            }
                                             .padding(horizontal = 8.dp, vertical = 5.dp),
                                         verticalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Text(audio.displayName, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text((if (audio.id == activeAudioClipId) "● " else "") + audio.displayName, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                         Text(
                                             if (audio.muted || track.muted) "MUTED" else "${(audio.volume * 100).toInt()}% VOL",
                                             color = Color(0xFFC8F7E9),
