@@ -466,11 +466,11 @@ private fun EditorScreen(
             it.enabled && it.type == TimelineVisualEffects.GLOBAL_FILTER_KEY
         }?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
         val savedGrade = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY }
-            ?.let { TimelineVisualEffects.parseGrade(it.parametersJson) }
+            ?.let { TimelineVisualEffects.parseGradeFull(it.parametersJson) }
         val savedChroma = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_chroma_key" }
             ?.let { com.vfxcreator.studio.vfx.ChromaKeyEffect.parseSettings(it.parametersJson) }
         val previewEffects = (savedFilter?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) } ?: emptyList()) +
-            (savedGrade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second) } ?: emptyList()) +
+            (savedGrade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second, it.third) } ?: emptyList()) +
             listOfNotNull(savedChroma)
         player?.setVideoEffects(previewEffects)
         timelineClips.clear()
@@ -711,13 +711,13 @@ private fun EditorScreen(
                         ?.let { com.vfxcreator.studio.vfx.ChromaKeyEffect.parseSettings(it.parametersJson) }
                     player?.setVideoEffects(TimelineVisualEffects.buildVideoEffects(preset, strength) + gradeEffects + listOfNotNull(chroma))
                 },
-                onGradeApplied = { exposure, contrast ->
+                onGradeApplied = { exposure, contrast, saturation ->
                     val filter = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_FILTER_KEY }
                         ?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
                     val filterEffects = filter?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) } ?: emptyList()
                     val chroma = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_chroma_key" }
                         ?.let { com.vfxcreator.studio.vfx.ChromaKeyEffect.parseSettings(it.parametersJson) }
-                    player?.setVideoEffects(filterEffects + TimelineVisualEffects.buildGradeVideoEffects(exposure, contrast) + listOfNotNull(chroma))
+                    player?.setVideoEffects(filterEffects + TimelineVisualEffects.buildGradeVideoEffects(exposure, contrast, saturation) + listOfNotNull(chroma))
                 },
                 onEffectsChanged = {
                     scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
