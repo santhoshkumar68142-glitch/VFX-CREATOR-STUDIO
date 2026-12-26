@@ -1036,17 +1036,24 @@ private fun ClipTimelinePanel(
     val scope = rememberCoroutineScope()
     val clips = remember(projectId) { mutableStateListOf<ProjectClip>() }
     val videoTracks = remember(projectId) { mutableStateListOf<StudioTrack>() }
+    val audioTracks = remember(projectId) { mutableStateListOf<StudioTrack>() }
+    val audioClips = remember(projectId) { mutableStateListOf<ProjectAudioClip>() }
     var selectedClipId by remember(projectId) { mutableStateOf<Long?>(null) }
     var status by remember(projectId) { mutableStateOf("Select a clip, then split, reorder or delete it.") }
 
     fun refresh() {
         scope.launch {
             val updated = withContext(Dispatchers.IO) { database.getClips(projectId) }
-            val loadedTracks = withContext(Dispatchers.IO) { database.getTracks(projectId).filter { it.type == TrackType.VIDEO } }
+            val loadedTracks = withContext(Dispatchers.IO) { database.getTracks(projectId) }
+            val loadedAudio = withContext(Dispatchers.IO) { database.getAudioClips(projectId) }
             clips.clear()
             clips.addAll(updated)
             videoTracks.clear()
-            videoTracks.addAll(loadedTracks)
+            videoTracks.addAll(loadedTracks.filter { it.type == TrackType.VIDEO })
+            audioTracks.clear()
+            audioTracks.addAll(loadedTracks.filter { it.type == TrackType.AUDIO })
+            audioClips.clear()
+            audioClips.addAll(loadedAudio)
             if (selectedClipId == null || updated.none { it.id == selectedClipId }) {
                 val firstClip = updated.firstOrNull()
                 selectedClipId = firstClip?.id
@@ -1058,11 +1065,16 @@ private fun ClipTimelinePanel(
     LaunchedEffect(projectId) {
         while (true) {
             val updated = withContext(Dispatchers.IO) { database.getClips(projectId) }
-            val loadedTracks = withContext(Dispatchers.IO) { database.getTracks(projectId).filter { it.type == TrackType.VIDEO } }
+            val loadedTracks = withContext(Dispatchers.IO) { database.getTracks(projectId) }
+            val loadedAudio = withContext(Dispatchers.IO) { database.getAudioClips(projectId) }
             clips.clear()
             clips.addAll(updated)
             videoTracks.clear()
-            videoTracks.addAll(loadedTracks)
+            videoTracks.addAll(loadedTracks.filter { it.type == TrackType.VIDEO })
+            audioTracks.clear()
+            audioTracks.addAll(loadedTracks.filter { it.type == TrackType.AUDIO })
+            audioClips.clear()
+            audioClips.addAll(loadedAudio)
             if (selectedClipId == null || updated.none { it.id == selectedClipId }) {
                 selectedClipId = updated.firstOrNull()?.id
             }
@@ -1156,6 +1168,51 @@ private fun ClipTimelinePanel(
                     fontSize = 9.sp,
                     lineHeight = 13.sp
                 )
+                if (audioTracks.isNotEmpty()) {
+                    Divider(color = Color(0xFF30394D))
+                    Text("AUDIO LANES", color = StudioText, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    audioTracks.sortedBy { it.index }.forEach { track ->
+                        val laneAudio = audioClips.filter { it.trackId == track.id }.sortedBy { it.timelineStartMs }
+                        Row(
+                            Modifier.fillMaxWidth().height(58.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.width(64.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("AUDIO", color = StudioMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                Text(track.name, color = StudioText, fontSize = 9.sp, maxLines = 1)
+                            }
+                            Row(
+                                Modifier.weight(1f).height(52.dp)
+                                    .background(Color(0xFF0B1220), RoundedCornerShape(8.dp))
+                                    .horizontalScroll(timelineScroll),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                laneAudio.forEachIndexed { audioIndex, audio ->
+                                    val previousEnd = if (audioIndex == 0) 0L else
+                                        laneAudio[audioIndex - 1].timelineStartMs + laneAudio[audioIndex - 1].sourceDurationMs
+                                    val gapMs = (audio.timelineStartMs - previousEnd).coerceAtLeast(0L)
+                                    if (gapMs > 0L) {
+                                        Spacer(Modifier.width((gapMs / 1000f * 22f).coerceIn(0f, 1200f).dp))
+                                    }
+                                    Column(
+                                        Modifier.width((audio.sourceDurationMs.coerceAtLeast(1800L) / 1000f * 22f).coerceIn(72f, 280f).dp)
+                                            .height(42.dp)
+                                            .background(if (audio.muted || track.muted) Color(0xFF46505D) else Color(0xFF176B59), RoundedCornerShape(7.dp))
+                                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                                        verticalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(audio.displayName, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text(
+                                            if (audio.muted || track.muted) "MUTED" else "${(audio.volume * 100).toInt()}% VOL",
+                                            color = Color(0xFFC8F7E9),
+                                            fontSize = 8.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
