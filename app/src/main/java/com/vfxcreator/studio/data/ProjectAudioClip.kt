@@ -11,6 +11,8 @@ data class ProjectAudioClip(
     val timelineStartMs: Long,
     val volume: Float,
     val muted: Boolean,
+    val fadeInMs: Long = 0L,
+    val fadeOutMs: Long = 0L,
     val createdAt: Long
 ) {
     val sourceDurationMs: Long
