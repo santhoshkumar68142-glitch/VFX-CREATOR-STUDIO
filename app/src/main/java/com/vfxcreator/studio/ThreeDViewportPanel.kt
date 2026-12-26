@@ -32,7 +32,7 @@ import javax.microedition.khronos.opengles.GL10
 @Composable
 fun ThreeDViewportPanel() {
     var rotationSpeed by remember { mutableStateOf(1f) }
-    var surface by remember { mutableStateOf<GLSurfaceView?>(null) }
+    var cubeRenderer by remember { mutableStateOf<CubeRenderer?>(null) }
 
     Surface(color = Color(0xFF111827), shape = RoundedCornerShape(12.dp)) {
         Column(
@@ -44,16 +44,16 @@ fun ThreeDViewportPanel() {
                 factory = { context ->
                     GLSurfaceView(context).apply {
                         setEGLContextClientVersion(2)
-                        val cubeRenderer = CubeRenderer()
-                        setRenderer(cubeRenderer)
+                        val renderer = CubeRenderer()
+                        cubeRenderer = renderer
+                        setRenderer(renderer)
                         renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
-                        surface = this
-                        cubeRenderer.speed = rotationSpeed
+                        renderer.speed = rotationSpeed
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(220.dp),
                 update = { view ->
-                    (view.getRendererOrNull())?.speed = rotationSpeed
+                    cubeRenderer?.speed = rotationSpeed
                 }
             )
             Text("Rotation speed: ${String.format(java.util.Locale.US, "%.1f", rotationSpeed)}x", color = Color(0xFFA7A4B8), fontSize = 10.sp)
@@ -62,12 +62,6 @@ fun ThreeDViewportPanel() {
         }
     }
 }
-
-private fun GLSurfaceView.getRendererOrNull(): CubeRenderer? = rendererRef
-
-private var GLSurfaceView.rendererRef: CubeRenderer?
-    get() = rendererTag as? CubeRenderer
-    set(value) { rendererTag = value }
 
 private class CubeRenderer : GLSurfaceView.Renderer {
     @Volatile var speed: Float = 1f
