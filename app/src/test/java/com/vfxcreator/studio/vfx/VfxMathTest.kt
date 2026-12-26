@@ -93,4 +93,33 @@ class VfxMathTest {
         assertEquals(0.5f, sample.centerX, 0.0001f)
         assertEquals(0.25f, sample.centerY, 0.0001f)
     }
+
+    @Test
+    fun maskSettingsRoundTripPreservesRotation() {
+        val original = MaskEffectSettings(
+            shape = MaskShape.ELLIPSE,
+            feather = 0.12f,
+            inverted = true,
+            centerX = 0.4f,
+            centerY = 0.6f,
+            width = 0.7f,
+            height = 0.3f,
+            rotationDegrees = 37f
+        )
+        val restored = MaskEffectSettings.parse(original.encode())!!
+        assertEquals(original.normalized(), restored)
+    }
+
+    @Test
+    fun legacyMaskSettingsDefaultToZeroRotation() {
+        val restored = MaskEffectSettings.parse("RECTANGLE|0.08|0|0.5|0.5|0.42|0.42")!!
+        assertEquals(0f, restored.rotationDegrees, 0f)
+    }
+
+    @Test
+    fun maskRotationIsNormalizedIntoOneTurn() {
+        val normalized = MaskEffectSettings(rotationDegrees = -30f).normalized()
+        assertEquals(330f, normalized.rotationDegrees, 0f)
+    }
+
 }
