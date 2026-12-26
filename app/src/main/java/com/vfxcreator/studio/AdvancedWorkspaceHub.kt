@@ -31,7 +31,7 @@ import com.vfxcreator.studio.engine.StudioTransitionMath
 private data class WorkspaceEntry(val title: String, val summary: String, val maturity: String)
 
 @Composable
-fun AdvancedWorkspaceHub() {
+fun AdvancedWorkspaceHub(database: com.vfxcreator.studio.data.ProjectDatabase, projectId: Long, onParticlesApplied: (com.vfxcreator.studio.vfx.ParticleSettings?) -> Unit) {
     val workspaces = remember {
         listOf(
             WorkspaceEntry("Home Studio", "Projects, recent work and asset access", "AVAILABLE"),
@@ -108,9 +108,7 @@ fun AdvancedWorkspaceHub() {
                     AiCreativeStudioPanel()
                 }
                 8 -> {
-                    Text("Particle emission rate: ${particleRate.toInt()} / sec", color = Color.White, fontSize = 10.sp)
-                    Slider(value = particleRate, onValueChange = { particleRate = it }, valueRange = 0f..500f)
-                    Text("Particle simulation math exists; GPU particle rendering and final-video compositing remain to be integrated.", color = Color(0xFFFBBF24), fontSize = 9.sp)
+                    ParticleSimulationPanel(database = database, projectId = projectId, onApply = onParticlesApplied)
                 }
                 9 -> Text("Asset catalogue and reusable template storage are planned; current project media remains local.", color = Color(0xFFFBBF24), fontSize = 10.sp)
                 10 -> {
