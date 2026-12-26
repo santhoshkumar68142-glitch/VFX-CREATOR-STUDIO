@@ -59,7 +59,7 @@ fun TextOverlayPreview(
     hiddenTrackIds: Set<Long> = emptySet()
 ) {
     val layers = remember(projectId) { mutableStateListOf<StudioLayer>() }
-    LaunchedEffect(projectId) {
+    LaunchedEffect(projectId, hiddenTrackIds) {
         while (true) {
             val saved = withContext(Dispatchers.IO) { database.getLayers(projectId) }
             layers.clear()
