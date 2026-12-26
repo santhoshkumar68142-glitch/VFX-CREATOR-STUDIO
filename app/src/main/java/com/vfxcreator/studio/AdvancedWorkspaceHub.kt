@@ -91,7 +91,7 @@ fun AdvancedWorkspaceHub(database: com.vfxcreator.studio.data.ProjectDatabase, p
                     Text("GPU chroma key and mask effects are connected to preview and MP4 export. Layered video tracks are composed during export; per-layer blend-mode controls remain pending.", color = Color(0xFFFBBF24), fontSize = 9.sp)
                 }
                 3 -> {
-                    Text("Live OpenGL ES viewport supports touch rotation, X/Y/Z transforms, scale and Wavefront OBJ mesh import. Scene persistence, mesh editing and final-video rendering remain pending.", color = Color(0xFFFBBF24), fontSize = 10.sp)
+                    Text("Live OpenGL ES viewport supports touch rotation, X/Y/Z transforms, scale, Wavefront OBJ import and saved scene settings. Mesh editing, materials, lighting and final-video 3D rendering remain pending.", color = Color(0xFFFBBF24), fontSize = 10.sp)
                     ThreeDViewportPanel(database = database, projectId = projectId)
                 }
                 4 -> Text("Text and sticker preview plus keyframe editor are available. Saved overlays and keyframes are rendered into full timeline MP4 export.", color = Color(0xFFFBBF24), fontSize = 10.sp)
