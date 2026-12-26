@@ -9,6 +9,7 @@ import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
+import com.vfxcreator.studio.R
 
 @UnstableApi
 data class ChromaKeyEffect(
