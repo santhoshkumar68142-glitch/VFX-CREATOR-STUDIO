@@ -469,10 +469,11 @@ private fun EditorScreen(
             ?.let { TimelineVisualEffects.parseGradeFull(it.parametersJson) }
         val savedChroma = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_chroma_key" }
             ?.let { com.vfxcreator.studio.vfx.ChromaKeyEffect.parseSettings(it.parametersJson) }
-        val previewEffects = (savedFilter?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) } ?: emptyList()) +
-            (savedGrade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second, it.third) } ?: emptyList()) +
-            listOfNotNull(savedChroma)
-        player?.setVideoEffects(previewEffects)
+        val savedMask = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_mask" }
+            ?.let { com.vfxcreator.studio.vfx.MaskEffectSettings.parse(it.parametersJson) }
+        val savedParticles = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_particles" }
+            ?.let { com.vfxcreator.studio.vfx.ParticleSettings.parse(it.parametersJson) }
+        player?.setVideoEffects(composeProjectPreviewEffects(savedFilter, savedGrade, savedChroma, savedMask, savedParticles))
         timelineClips.clear()
         timelineClips.addAll(withContext(Dispatchers.IO) { database.getClips(project.id).sortedBy { it.timelineStartMs } })
     }
@@ -704,12 +705,9 @@ private fun EditorScreen(
                         ?.let { TimelineVisualEffects.parseGradeFull(it.parametersJson) }
                     val chroma = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_chroma_key" }
                         ?.let { com.vfxcreator.studio.vfx.ChromaKeyEffect.parseSettings(it.parametersJson) }
-                    val filterEffects = filter?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) } ?: emptyList()
-                    val gradeEffects = grade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second, it.third) } ?: emptyList()
-                    val particleEffect = settings?.let {
-                        androidx.media3.effect.OverlayEffect(listOf(com.vfxcreator.studio.vfx.ParticleOverlay(it, 0L)))
-                    }
-                    player?.setVideoEffects(filterEffects + gradeEffects + listOfNotNull(chroma, particleEffect))
+                    val mask = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_mask" }
+                        ?.let { com.vfxcreator.studio.vfx.MaskEffectSettings.parse(it.parametersJson) }
+                    player?.setVideoEffects(composeProjectPreviewEffects(filter, grade, chroma, mask, settings))
                     scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
                 }
             )
@@ -727,7 +725,11 @@ private fun EditorScreen(
                     val gradeEffects = grade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second, it.third) } ?: emptyList()
                     val chroma = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_chroma_key" }
                         ?.let { com.vfxcreator.studio.vfx.ChromaKeyEffect.parseSettings(it.parametersJson) }
-                    player?.setVideoEffects(TimelineVisualEffects.buildVideoEffects(preset, strength) + gradeEffects + listOfNotNull(chroma))
+                    val mask = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_mask" }
+                        ?.let { com.vfxcreator.studio.vfx.MaskEffectSettings.parse(it.parametersJson) }
+                    val particles = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_particles" }
+                        ?.let { com.vfxcreator.studio.vfx.ParticleSettings.parse(it.parametersJson) }
+                    player?.setVideoEffects(composeProjectPreviewEffects(preset to strength, grade, chroma, mask, particles))
                 },
                 onGradeApplied = { exposure, contrast, saturation ->
                     val filter = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_FILTER_KEY }
@@ -735,7 +737,11 @@ private fun EditorScreen(
                     val filterEffects = filter?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) } ?: emptyList()
                     val chroma = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_chroma_key" }
                         ?.let { com.vfxcreator.studio.vfx.ChromaKeyEffect.parseSettings(it.parametersJson) }
-                    player?.setVideoEffects(filterEffects + TimelineVisualEffects.buildGradeVideoEffects(exposure, contrast, saturation) + listOfNotNull(chroma))
+                    val mask = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_mask" }
+                        ?.let { com.vfxcreator.studio.vfx.MaskEffectSettings.parse(it.parametersJson) }
+                    val particles = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_particles" }
+                        ?.let { com.vfxcreator.studio.vfx.ParticleSettings.parse(it.parametersJson) }
+                    player?.setVideoEffects(composeProjectPreviewEffects(filter, Triple(exposure, contrast, saturation), chroma, mask, particles))
                 },
                 onEffectsChanged = {
                     scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
@@ -749,9 +755,27 @@ private fun EditorScreen(
                         ?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
                     val grade = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY }
                         ?.let { TimelineVisualEffects.parseGradeFull(it.parametersJson) }
-                    val filterEffects = filter?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) } ?: emptyList()
-                    val gradeEffects = grade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second, it.third) } ?: emptyList()
-                    player?.setVideoEffects(filterEffects + gradeEffects + listOfNotNull(chroma))
+                    val mask = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_mask" }
+                        ?.let { com.vfxcreator.studio.vfx.MaskEffectSettings.parse(it.parametersJson) }
+                    val particles = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_particles" }
+                        ?.let { com.vfxcreator.studio.vfx.ParticleSettings.parse(it.parametersJson) }
+                    player?.setVideoEffects(composeProjectPreviewEffects(filter, grade, chroma, mask, particles))
+                    scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
+                }
+            )
+            MaskEffectPanel(
+                database = database,
+                projectId = project.id,
+                onApply = { mask ->
+                    val filter = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_FILTER_KEY }
+                        ?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
+                    val grade = savedVisualEffects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY }
+                        ?.let { TimelineVisualEffects.parseGradeFull(it.parametersJson) }
+                    val chroma = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_chroma_key" }
+                        ?.let { com.vfxcreator.studio.vfx.ChromaKeyEffect.parseSettings(it.parametersJson) }
+                    val particles = savedVisualEffects.firstOrNull { it.enabled && it.type == "global_particles" }
+                        ?.let { com.vfxcreator.studio.vfx.ParticleSettings.parse(it.parametersJson) }
+                    player?.setVideoEffects(composeProjectPreviewEffects(filter, grade, chroma, mask, particles))
                     scope.launch { savedVisualEffects = withContext(Dispatchers.IO) { database.getEffects(project.id) } }
                 }
             )
