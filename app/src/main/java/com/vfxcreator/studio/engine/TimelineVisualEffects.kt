@@ -20,6 +20,7 @@ data class TimelineTransition(
 
 object TimelineVisualEffects {
     const val GLOBAL_FILTER_KEY = "global_filter"
+    const val GLOBAL_GRADE_KEY = "global_grade"
 
     fun normalizeStrength(strength: Float): Float = strength.coerceIn(0f, 1f)
 
@@ -32,6 +33,16 @@ object TimelineVisualEffects {
 
     fun encodeFilter(preset: VideoFilterPreset, strength: Float): String =
         "${preset.name}|${normalizeStrength(strength)}"
+
+    fun encodeGrade(exposure: Float, contrast: Float): String =
+        "${exposure.coerceIn(-4f, 4f)}|${contrast.coerceIn(0f, 3f)}"
+
+    fun parseGrade(parameters: String): Pair<Float, Float>? {
+        val parts = parameters.split("|")
+        val exposure = parts.getOrNull(0)?.toFloatOrNull() ?: return null
+        val contrast = parts.getOrNull(1)?.toFloatOrNull() ?: return null
+        return exposure.coerceIn(-4f, 4f) to contrast.coerceIn(0f, 3f)
+    }
 
     fun encodeTransition(transition: TimelineTransition): String =
         "${transition.fromClipId}|${transition.toClipId}|${transition.type.name}|${transition.durationMs.coerceIn(0L, 5000L)}"
@@ -77,6 +88,16 @@ object TimelineVisualEffects {
             offset += timelineLength
         }
         return null
+    }
+
+    @UnstableApi
+    fun buildGradeVideoEffects(exposure: Float, contrast: Float): List<Effect> {
+        val safeExposure = exposure.coerceIn(-4f, 4f)
+        val safeContrast = contrast.coerceIn(0f, 3f)
+        val effects = mutableListOf<Effect>()
+        if (kotlin.math.abs(safeExposure) > 0.001f) effects += Brightness((safeExposure / 4f).coerceIn(-1f, 1f))
+        if (kotlin.math.abs(safeContrast - 1f) > 0.001f) effects += Contrast((safeContrast - 1f).coerceIn(-1f, 1f))
+        return effects
     }
 
     @UnstableApi
