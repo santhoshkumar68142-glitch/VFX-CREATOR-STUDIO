@@ -2,7 +2,6 @@ package com.vfxcreator.studio.vfx
 
 import android.content.Context
 import android.opengl.GLES20
-import androidx.media3.common.Effect
 import androidx.media3.common.VideoFrameProcessingException
 import androidx.media3.common.util.GlProgram
 import androidx.media3.common.util.GlUtil
@@ -10,7 +9,6 @@ import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BaseGlShaderProgram
 import androidx.media3.effect.GlEffect
-import kotlin.math.abs
 
 @UnstableApi
 data class ChromaKeyEffect(
@@ -24,14 +22,13 @@ data class ChromaKeyEffect(
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): BaseGlShaderProgram =
         ChromaKeyShaderProgram(context, useHdr, this)
 
-    override fun isNoOp(inputWidth: Int, inputHeight: Int): Boolean =
-        threshold <= 0f && softness <= 0f && spillSuppression <= 0f
+    override fun isNoOp(inputWidth: Int, inputHeight: Int): Boolean = false
 
     fun normalized() = copy(
         keyRed = keyRed.coerceIn(0f, 1f),
         keyGreen = keyGreen.coerceIn(0f, 1f),
         keyBlue = keyBlue.coerceIn(0f, 1f),
-        threshold = threshold.coerceIn(0f, 1f),
+        threshold = threshold.coerceIn(0f, 0.999f),
         softness = softness.coerceIn(0f, 1f),
         spillSuppression = spillSuppression.coerceIn(0f, 1f)
     )
