@@ -38,6 +38,7 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         createClipsTable(db)
         createCreativeTables(db)
         createAudioClipsTable(db)
+        createThreeDSceneTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -72,6 +73,7 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
             db.execSQL("ALTER TABLE project_audio_clips ADD COLUMN fade_in_ms INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE project_audio_clips ADD COLUMN fade_out_ms INTEGER NOT NULL DEFAULT 0")
         }
+        if (oldVersion < 8) createThreeDSceneTable(db)
     }
 
     private fun createClipsTable(db: SQLiteDatabase) {
@@ -177,6 +179,41 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_studio_effects_project ON studio_effects(project_id, order_index)")
     }
 
+
+    private fun createThreeDSceneTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS project_3d_scenes (
+                project_id INTEGER PRIMARY KEY,
+                scene_json TEXT NOT NULL DEFAULT '{}',
+                updated_at INTEGER NOT NULL,
+                FOREIGN KEY(project_id) REFERENCES projects(id) ON DELETE CASCADE
+            )
+        """.trimIndent())
+    }
+
+    fun saveThreeDScene(projectId: Long, sceneJson: String): Boolean {
+        require(sceneJson.isNotBlank())
+        val values = ContentValues().apply {
+            put("project_id", projectId)
+            put("scene_json", sceneJson)
+            put("updated_at", System.currentTimeMillis())
+        }
+        return writableDatabase.insertWithOnConflict(
+            "project_3d_scenes", null, values, SQLiteDatabase.CONFLICT_REPLACE
+        ) != -1L
+    }
+
+    fun getThreeDScene(projectId: Long): String? {
+        readableDatabase.query(
+            "project_3d_scenes",
+            arrayOf("scene_json"),
+            "project_id = ?",
+            arrayOf(projectId.toString()),
+            null, null, null
+        ).use { cursor ->
+            return if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }
 
     fun getProjects(): List<StudioProject> {
         val projects = mutableListOf<StudioProject>()
@@ -732,7 +769,7 @@ class ProjectDatabase(context: Context) : SQLiteOpenHelper(
 
     companion object {
         private const val DATABASE_NAME = "vfx_creator_studio.db"
-        private const val DATABASE_VERSION = 7
+        private const val DATABASE_VERSION = 8
         private const val TABLE_PROJECTS = "projects"
         private const val TABLE_CLIPS = "project_clips"
         private const val COLUMN_ID = "id"
