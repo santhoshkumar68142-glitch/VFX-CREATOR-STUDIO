@@ -90,7 +90,10 @@ fun AdvancedWorkspaceHub() {
                     }
                     Text("Control model only: shader-based chroma compositing and multi-layer render output still require renderer integration.", color = Color(0xFFFBBF24), fontSize = 9.sp)
                 }
-                3 -> Text("3D scene model foundation exists. Real-time mesh viewport, import pipeline and GPU rendering are not connected yet.", color = Color(0xFFFBBF24), fontSize = 10.sp)
+                3 -> {
+                    Text("3D scene model foundation exists. Live OpenGL ES viewport is active; mesh import, modeling tools and final-video rendering remain to be integrated.", color = Color(0xFFFBBF24), fontSize = 10.sp)
+                    ThreeDViewportPanel()
+                }
                 4 -> Text("Text and sticker preview plus keyframe editor are available. Saved overlays and keyframes are rendered into full timeline MP4 export.", color = Color(0xFFFBBF24), fontSize = 10.sp)
                 5 -> {
                     Text("Exposure ${exposure.format2()} • Contrast ${contrast.format2()} • Saturation ${saturation.format2()}", color = Color.White, fontSize = 10.sp)
