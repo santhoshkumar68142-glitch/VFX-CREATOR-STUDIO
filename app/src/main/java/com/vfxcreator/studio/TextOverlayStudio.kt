@@ -241,7 +241,7 @@ fun TextOverlayStudioPanel(database: ProjectDatabase, projectId: Long, playheadM
                 }
             }
             Text(status, color = OverlayMuted, fontSize = 10.sp)
-            Text("Saved overlays preview over video. MP4 export compositing is not connected yet.", color = OverlayMuted, fontSize = 9.sp)
+            Text("Saved text/sticker overlays and keyframe animation are composited into full timeline MP4 export.", color = OverlayMuted, fontSize = 9.sp)
         }
     }
 }
