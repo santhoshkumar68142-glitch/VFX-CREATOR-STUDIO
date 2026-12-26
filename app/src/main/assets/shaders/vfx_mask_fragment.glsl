@@ -10,17 +10,22 @@ varying vec2 vTexSamplingCoord;
 
 void main() {
     vec4 source = texture2D(uTexSampler, vTexSamplingCoord);
-    vec2 p = (vTexSamplingCoord - uMaskCenter) / max(uMaskScale, vec2(0.001));
-    float edgeDistance;
+    vec2 halfSize = max(uMaskScale * 0.5, vec2(0.001));
+    vec2 delta = abs(vTexSamplingCoord - uMaskCenter);
+    float signedDistance;
+
     if (uMaskShape == 1) {
-        edgeDistance = length(p);
+        vec2 normalized = (vTexSamplingCoord - uMaskCenter) / halfSize;
+        signedDistance = (1.0 - length(normalized)) * min(halfSize.x, halfSize.y);
     } else if (uMaskShape == 2) {
-        edgeDistance = abs(p.x);
+        signedDistance = halfSize.x - delta.x;
     } else {
-        edgeDistance = max(abs(p.x), abs(p.y));
+        signedDistance = min(halfSize.x - delta.x, halfSize.y - delta.y);
     }
-    float feather = max(uFeather, 0.001);
-    float alpha = 1.0 - smoothstep(1.0 - feather, 1.0 + feather, edgeDistance);
+
+    float alpha = uFeather <= 0.0001
+        ? step(0.0, signedDistance)
+        : smoothstep(-uFeather, uFeather, signedDistance);
     if (uInvert > 0.5) alpha = 1.0 - alpha;
     source.a *= alpha;
     gl_FragColor = source;
