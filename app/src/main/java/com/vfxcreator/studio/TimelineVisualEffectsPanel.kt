@@ -49,7 +49,7 @@ fun TimelineVisualEffectsPanel(
     database: ProjectDatabase,
     projectId: Long,
     onFilterApplied: (VideoFilterPreset, Float) -> Unit,
-    onGradeApplied: (Float, Float) -> Unit,
+    onGradeApplied: (Float, Float, Float) -> Unit,
     onEffectsChanged: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
