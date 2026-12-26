@@ -42,6 +42,7 @@ import com.vfxcreator.studio.data.ProjectAudioClip
 import com.vfxcreator.studio.engine.AudioEnvelope
 import com.vfxcreator.studio.data.StudioTrack
 import com.vfxcreator.studio.engine.AudioTrackEngine
+import com.vfxcreator.studio.vfx.ChromaKeyEffect
 import java.io.File
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
@@ -92,7 +93,9 @@ class TimelineExportManager(
                 ?.let { TimelineVisualEffects.parseGrade(it.parametersJson) }
             val gradeEffects = grade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second) }
                 ?: emptyList()
-            val videoEffects = filterEffects + gradeEffects
+            val chromaKey = effects.firstOrNull { it.enabled && it.type == "global_chroma_key" }
+                ?.let { ChromaKeyEffect.parseSettings(it.parametersJson) }
+            val videoEffects = filterEffects + gradeEffects + listOfNotNull(chromaKey)
             val editedItems = clips.sortedBy { it.timelineStartMs }.map { clip ->
                 val sourceEnd = if (clip.sourceOutMs > clip.sourceInMs) {
                     clip.sourceOutMs
