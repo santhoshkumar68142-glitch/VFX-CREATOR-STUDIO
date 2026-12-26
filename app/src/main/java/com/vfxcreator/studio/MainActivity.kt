@@ -1081,29 +1081,41 @@ private fun ClipTimelinePanel(
             if (clips.isEmpty()) {
                 Text("Timeline clip is being prepared.", color = StudioMuted, fontSize = 11.sp)
             } else {
-                clips.forEachIndexed { index, clip ->
-                    val isSelected = clip.id == selectedClipId
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .background(if (isSelected) Color(0xFF44336F) else Color(0xFF20283A), RoundedCornerShape(8.dp))
-                            .clickable {
-                                selectedClipId = clip.id
-                                onSelectClip(clip)
-                            }
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Text(
-                            (if (isSelected) "●  " else "") + "VIDEO ${index + 1}  •  TRACK ${clip.trackIndex + 1}",
-                            color = StudioText,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 11.sp
-                        )
-                        Text(
-                            "Source ${formatTimecode(clip.sourceInMs)} – ${if (clip.sourceOutMs > 0L) formatTimecode(clip.sourceOutMs) else "Full media"}  •  Timeline ${formatTimecode(clip.timelineStartMs)}",
-                            color = StudioMuted,
-                            fontSize = 10.sp
-                        )
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    clips.forEachIndexed { index, clip ->
+                        val isSelected = clip.id == selectedClipId
+                        Column(
+                            Modifier.width(156.dp)
+                                .background(if (isSelected) Color(0xFF44336F) else Color(0xFF20283A), RoundedCornerShape(8.dp))
+                                .clickable {
+                                    selectedClipId = clip.id
+                                    onSelectClip(clip)
+                                }
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text(
+                                (if (isSelected) "●  " else "") + "VIDEO ${index + 1}  •  TRACK ${clip.trackIndex + 1}",
+                                color = StudioText,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                                maxLines = 1
+                            )
+                            Text(
+                                formatTimecode(clip.sourceInMs) + " – " + if (clip.sourceOutMs > 0L) formatTimecode(clip.sourceOutMs) else "Full media",
+                                color = StudioMuted,
+                                fontSize = 10.sp,
+                                maxLines = 1
+                            )
+                            Text(
+                                "At ${formatTimecode(clip.timelineStartMs)}",
+                                color = Color(0xFFB9A5FF),
+                                fontSize = 9.sp
+                            )
+                        }
                     }
                 }
             }
