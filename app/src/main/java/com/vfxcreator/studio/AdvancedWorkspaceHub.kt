@@ -31,7 +31,7 @@ import com.vfxcreator.studio.engine.StudioTransitionMath
 private data class WorkspaceEntry(val title: String, val summary: String, val maturity: String)
 
 @Composable
-fun AdvancedWorkspaceHub(database: com.vfxcreator.studio.data.ProjectDatabase, projectId: Long, onParticlesApplied: (com.vfxcreator.studio.vfx.ParticleSettings?) -> Unit) {
+fun AdvancedWorkspaceHub(database: com.vfxcreator.studio.data.ProjectDatabase, projectId: Long, onParticlesApplied: (com.vfxcreator.studio.vfx.ParticleOverlaySettings?) -> Unit) {
     val workspaces = remember {
         listOf(
             WorkspaceEntry("Home Studio", "Projects, recent work and asset access", "AVAILABLE"),
