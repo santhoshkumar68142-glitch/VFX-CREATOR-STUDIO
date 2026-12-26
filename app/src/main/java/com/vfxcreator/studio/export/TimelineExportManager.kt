@@ -26,7 +26,9 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.vfxcreator.studio.data.ProjectClip
+import com.vfxcreator.studio.data.AudioMixSettings
 import com.vfxcreator.studio.data.ProjectAudioClip
+import com.vfxcreator.studio.engine.AudioEnvelope
 import com.vfxcreator.studio.data.StudioTrack
 import com.vfxcreator.studio.engine.AudioTrackEngine
 import java.io.File
@@ -129,11 +131,17 @@ class TimelineExportManager(
                         .setUri(Uri.parse(clip.mediaUri))
                         .setClippingConfiguration(audioClipping)
                         .build()
-                    val audioProcessors = if (clip.volume < 0.9999f) {
-                        listOf<AudioProcessor>(ConstantGainAudioProcessor(clip.volume))
-                    } else {
-                        emptyList()
-                    }
+                    val audioProcessors = listOf<AudioProcessor>(
+                        FadeEnvelopeAudioProcessor(
+                            durationMs = clip.sourceDurationMs,
+                            settings = AudioMixSettings(
+                                gain = clip.volume,
+                                fadeInMs = clip.fadeInMs,
+                                fadeOutMs = clip.fadeOutMs,
+                                muted = clip.muted
+                            )
+                        )
+                    )
                     val editedAudioItem = EditedMediaItem.Builder(audioItem)
                         .setEffects(Effects(audioProcessors, emptyList()))
                         .build()
