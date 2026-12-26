@@ -100,7 +100,7 @@ fun AdvancedWorkspaceHub() {
                     Slider(value = exposure, onValueChange = { exposure = it }, valueRange = -4f..4f)
                     Slider(value = contrast, onValueChange = { contrast = it }, valueRange = 0f..3f)
                     Slider(value = saturation, onValueChange = { saturation = it }, valueRange = 0f..3f)
-                    Text("Exposure and contrast now apply to preview and MP4 export. HSL, temperature, tint and curves remain to be added.", color = Color(0xFFFBBF24), fontSize = 9.sp)
+                    Text("Exposure, contrast and HSL saturation apply to preview and MP4 export. Temperature, tint and curves remain to be added.", color = Color(0xFFFBBF24), fontSize = 9.sp)
                 }
                 6 -> Text("Audio tracks, live mixer, per-clip gain and fade envelopes are implemented in preview/export.", color = Color.White, fontSize = 10.sp)
                 7 -> {
