@@ -50,6 +50,20 @@ class AudioTrackEngineTest {
         assertEquals(1f, AudioTrackEngine.effectiveGain(2f, false, false))
     }
 
+    @Test fun audioFadeEnvelopeStartsAndEndsAtSilence() {
+        val settings = com.vfxcreator.studio.data.AudioMixSettings(gain = 0.8f, fadeInMs = 1000L, fadeOutMs = 1000L)
+        assertEquals(0f, AudioEnvelope.gainAt(0L, 5000L, settings), 0.0001f)
+        assertEquals(0.4f, AudioEnvelope.gainAt(500L, 5000L, settings), 0.0001f)
+        assertEquals(0.8f, AudioEnvelope.gainAt(2500L, 5000L, settings), 0.0001f)
+        assertEquals(0.4f, AudioEnvelope.gainAt(4500L, 5000L, settings), 0.0001f)
+        assertEquals(0f, AudioEnvelope.gainAt(5000L, 5000L, settings), 0.0001f)
+    }
+
+    @Test fun fadeEnvelopeNeverExceedsConfiguredGain() {
+        val settings = com.vfxcreator.studio.data.AudioMixSettings(gain = 0.75f, fadeInMs = 9000L, fadeOutMs = 9000L)
+        assertTrue(AudioEnvelope.gainAt(500L, 1000L, settings) in 0f..0.75f)
+    }
+
     @Test fun timelinePositionIsClamped() {
         assertEquals(0L, AudioTrackEngine.clampTimelinePosition(-20L))
         assertEquals(600_000L, AudioTrackEngine.clampTimelinePosition(900_000L))
