@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import androidx.media3.common.C
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.MediaItem
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
@@ -20,12 +21,18 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.Presentation
 import com.vfxcreator.studio.data.StudioEffect
 import com.vfxcreator.studio.engine.TimelineVisualEffects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.DefaultEncoderFactory
+import androidx.media3.transformer.VideoEncoderSettings
+import androidx.media3.transformer.AudioEncoderSettings
+import com.vfxcreator.studio.data.ExportProfile
+import com.vfxcreator.studio.data.VideoCodec
 import com.vfxcreator.studio.data.ProjectClip
 import com.vfxcreator.studio.data.StudioLayer
 import com.vfxcreator.studio.data.StudioKeyframe
@@ -63,7 +70,8 @@ class TimelineExportManager(
         audioClips: List<ProjectAudioClip> = emptyList(),
         audioTracks: List<StudioTrack> = emptyList(),
         textLayers: List<StudioLayer> = emptyList(),
-        keyframes: List<StudioKeyframe> = emptyList()
+        keyframes: List<StudioKeyframe> = emptyList(),
+        profile: ExportProfile = ExportProfile()
     ) {
         if (transformer != null) {
             onError("A timeline export is already running.")
@@ -75,6 +83,7 @@ class TimelineExportManager(
         }
 
         try {
+            val renderProfile = profile.validate()
             val filter = effects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_FILTER_KEY }
             val filterEffects = filter?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
                 ?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) }
@@ -118,6 +127,11 @@ class TimelineExportManager(
                     audioProcessors += ConstantGainAudioProcessor(volume)
                 }
                 clipVideoEffects += videoEffects
+                clipVideoEffects += Presentation.createForWidthAndHeight(
+                    renderProfile.width,
+                    renderProfile.height,
+                    Presentation.LAYOUT_SCALE_TO_FIT
+                )
                 val overlays = mutableListOf<androidx.media3.effect.TextureOverlay>()
                 textLayers.filter { layer ->
                     (layer.type == LayerType.TEXT || layer.type == LayerType.STICKER) && layer.durationMs > 0L
@@ -150,12 +164,14 @@ class TimelineExportManager(
                     }
                 if (overlays.isNotEmpty()) clipVideoEffects += OverlayEffect(overlays)
                 EditedMediaItem.Builder(mediaItem)
+                    .setFrameRate(renderProfile.frameRate)
+                    .setRemoveAudio(!renderProfile.includeAudio)
                     .setEffects(Effects(audioProcessors, clipVideoEffects))
                     .build()
             }
 
             val sequences = mutableListOf(EditedMediaItemSequence(editedItems))
-            AudioTrackEngine.exportableClips(audioClips, audioTracks)
+            (if (renderProfile.includeAudio) AudioTrackEngine.exportableClips(audioClips, audioTracks) else emptyList())
                 .forEach { clip ->
                     val sourceEnd = if (clip.sourceOutMs > clip.sourceInMs) {
                         clip.sourceOutMs
@@ -244,7 +260,26 @@ class TimelineExportManager(
                 }
             }
 
-            transformer = Transformer.Builder(context).addListener(listener).build()
+            val encoderFactory = DefaultEncoderFactory.Builder(context)
+                .setRequestedVideoEncoderSettings(
+                    VideoEncoderSettings.Builder().setBitrate(renderProfile.videoBitrate).build()
+                )
+                .setRequestedAudioEncoderSettings(
+                    AudioEncoderSettings.Builder().setBitrate(renderProfile.audioBitrate).build()
+                )
+                .setEnableFallback(true)
+                .build()
+            val videoMimeType = if (renderProfile.videoCodec == VideoCodec.HEVC) {
+                MimeTypes.VIDEO_H265
+            } else {
+                MimeTypes.VIDEO_H264
+            }
+            transformer = Transformer.Builder(context)
+                .setEncoderFactory(encoderFactory)
+                .setVideoMimeType(videoMimeType)
+                .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .addListener(listener)
+                .build()
             transformer?.start(composition, file.absolutePath)
         } catch (error: Exception) {
             outputFile?.delete()
