@@ -23,7 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vfxcreator.studio.data.ProjectDatabase
-import com.vfxcreator.studio.vfx.ParticleSettings
+import com.vfxcreator.studio.vfx.ParticleOverlaySettings
 import com.vfxcreator.studio.vfx.ParticleStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,7 +33,7 @@ import kotlinx.coroutines.withContext
 fun ParticleSimulationPanel(
     database: ProjectDatabase,
     projectId: Long,
-    onApply: (ParticleSettings?) -> Unit
+    onApply: (ParticleOverlaySettings?) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var enabled by remember(projectId) { mutableStateOf(false) }
@@ -48,7 +48,7 @@ fun ParticleSimulationPanel(
         val saved = withContext(Dispatchers.IO) {
             database.getEffects(projectId).firstOrNull { it.type == "global_particles" && it.enabled }
         }
-        val parsed = saved?.let { ParticleSettings.parse(it.parametersJson) }
+        val parsed = saved?.let { ParticleOverlaySettings.parse(it.parametersJson) }
         if (parsed != null) {
             enabled = true
             rate = parsed.emissionRate.toFloat()
@@ -89,7 +89,7 @@ fun ParticleSimulationPanel(
                     onClick = {
                         scope.launch {
                             try {
-                                val settings = ParticleSettings(rate.toInt(), size, lifetime.toLong(), gravity, style)
+                                val settings = ParticleOverlaySettings(rate.toInt(), size, lifetime.toLong(), gravity, style)
                                 if (enabled) {
                                     withContext(Dispatchers.IO) {
                                         database.upsertProjectEffect(projectId, "global_particles", settings.encode())
