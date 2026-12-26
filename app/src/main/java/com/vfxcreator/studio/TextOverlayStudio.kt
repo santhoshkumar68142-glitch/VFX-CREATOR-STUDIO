@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -37,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import com.vfxcreator.studio.data.LayerType
 import com.vfxcreator.studio.data.ProjectDatabase
 import com.vfxcreator.studio.data.StudioLayer
+import com.vfxcreator.studio.data.StudioKeyframe
+import com.vfxcreator.studio.engine.TimelineEngine
 import com.vfxcreator.studio.data.TrackType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -60,18 +63,44 @@ fun TextOverlayPreview(database: ProjectDatabase, projectId: Long, playheadMs: L
         }
     }
     val visible = layers.filter { TextOverlayTiming.isVisible(it.startMs, it.durationMs, playheadMs) }.lastOrNull()
+    val animatedValues = remember(visible?.id) { mutableStateListOf<StudioKeyframe>() }
+    LaunchedEffect(visible?.id) {
+        animatedValues.clear()
+        if (visible != null) {
+            val properties = listOf("OPACITY", "SCALE", "ROTATION", "POSITION_X", "POSITION_Y")
+            val loaded = withContext(Dispatchers.IO) {
+                properties.flatMap { database.getKeyframes(visible.id, it) }
+            }
+            animatedValues.addAll(loaded)
+        }
+    }
     if (visible != null) {
         val style = visible.payloadJson.split("|")
         val color = runCatching { Color(android.graphics.Color.parseColor(style.getOrNull(0) ?: "#FFFFFFFF")) }.getOrDefault(Color.White)
         val size = style.getOrNull(1)?.toFloatOrNull()?.coerceIn(12f, 80f) ?: 32f
+        val opacity = TimelineEngine.evaluateKeyframes(animatedValues.filter { it.property == "OPACITY" }, playheadMs, 1f).coerceIn(0f, 1f)
+        val scale = TimelineEngine.evaluateKeyframes(animatedValues.filter { it.property == "SCALE" }, playheadMs, 1f).coerceIn(0.1f, 4f)
+        val rotation = TimelineEngine.evaluateKeyframes(animatedValues.filter { it.property == "ROTATION" }, playheadMs, 0f).coerceIn(-360f, 360f)
+        val positionX = TimelineEngine.evaluateKeyframes(animatedValues.filter { it.property == "POSITION_X" }, playheadMs, 0f).coerceIn(-1000f, 1000f)
+        val positionY = TimelineEngine.evaluateKeyframes(animatedValues.filter { it.property == "POSITION_Y" }, playheadMs, 0f).coerceIn(-1000f, 1000f)
         Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
             Text(
                 text = visible.name,
-                color = color,
+                color = color.copy(alpha = color.alpha * opacity),
                 fontSize = size.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 7.dp)
+                modifier = Modifier
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        rotationZ = rotation
+                        translationX = positionX
+                        translationY = positionY
+                        alpha = opacity
+                    }
+                    .background(Color(0x99000000).copy(alpha = 0.6f * opacity), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
             )
         }
     }
