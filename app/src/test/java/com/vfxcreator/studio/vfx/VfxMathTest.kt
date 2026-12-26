@@ -24,6 +24,28 @@ class VfxMathTest {
     }
 
     @Test
+    fun featheredMaskHasSoftBoundary() {
+        val mask = MaskSettings(width = 0.6f, height = 0.6f, feather = 0.1f)
+        assertEquals(1f, MaskMath.coverage(0.5f, 0.5f, mask), 0.0001f)
+        assertEquals(0.5f, MaskMath.coverage(0.8f, 0.5f, mask), 0.0001f)
+        assertEquals(0f, MaskMath.coverage(0.9f, 0.5f, mask), 0.0001f)
+    }
+
+    @Test
+    fun invertedMaskReversesCoverage() {
+        val mask = MaskSettings(width = 0.6f, height = 0.6f, feather = 0f, invert = true)
+        assertEquals(0f, MaskMath.coverage(0.5f, 0.5f, mask), 0.0001f)
+        assertEquals(1f, MaskMath.coverage(0.9f, 0.5f, mask), 0.0001f)
+    }
+
+    @Test
+    fun ellipseMaskRejectsCornerOutsideEllipse() {
+        val mask = MaskSettings(shape = MaskSettings.Shape.ELLIPSE, width = 0.6f, height = 0.4f)
+        assertTrue(MaskMath.contains(0.5f, 0.5f, mask))
+        assertTrue(!MaskMath.contains(0.78f, 0.68f, mask))
+    }
+
+    @Test
     fun neutralColorGradePreservesInputWithinTolerance() {
         val input = RgbColor(0.2f, 0.5f, 0.8f)
         val output = ColorGradeMath.apply(input, ColorGradeState())
