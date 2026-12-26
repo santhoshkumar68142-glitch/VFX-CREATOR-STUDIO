@@ -44,7 +44,7 @@ import com.vfxcreator.studio.data.StudioTrack
 import com.vfxcreator.studio.engine.AudioTrackEngine
 import com.vfxcreator.studio.vfx.ChromaKeyEffect
 import com.vfxcreator.studio.vfx.ParticleOverlay
-import com.vfxcreator.studio.vfx.ParticleSettings
+import com.vfxcreator.studio.vfx.ParticleOverlaySettings
 import com.vfxcreator.studio.vfx.MaskEffect
 import com.vfxcreator.studio.vfx.MaskEffectSettings
 import java.io.File
@@ -173,7 +173,7 @@ class TimelineExportManager(
                         }
                     }
                 val particleSettings = effects.firstOrNull { it.enabled && it.type == "global_particles" }
-                    ?.let { ParticleSettings.parse(it.parametersJson) }
+                    ?.let { ParticleOverlaySettings.parse(it.parametersJson) }
                 if (particleSettings != null) {
                     overlays += ParticleOverlay(particleSettings, clip.timelineStartMs)
                 }
