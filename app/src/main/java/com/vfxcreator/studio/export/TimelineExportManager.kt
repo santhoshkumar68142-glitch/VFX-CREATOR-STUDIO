@@ -70,9 +70,14 @@ class TimelineExportManager(
 
         try {
             val filter = effects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_FILTER_KEY }
-            val videoEffects = filter?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
+            val filterEffects = filter?.let { TimelineVisualEffects.parseFilter(it.parametersJson) }
                 ?.let { TimelineVisualEffects.buildVideoEffects(it.first, it.second) }
                 ?: emptyList()
+            val grade = effects.firstOrNull { it.enabled && it.type == TimelineVisualEffects.GLOBAL_GRADE_KEY }
+                ?.let { TimelineVisualEffects.parseGrade(it.parametersJson) }
+            val gradeEffects = grade?.let { TimelineVisualEffects.buildGradeVideoEffects(it.first, it.second) }
+                ?: emptyList()
+            val videoEffects = filterEffects + gradeEffects
             val editedItems = clips.sortedBy { it.timelineStartMs }.map { clip ->
                 val sourceEnd = if (clip.sourceOutMs > clip.sourceInMs) {
                     clip.sourceOutMs
