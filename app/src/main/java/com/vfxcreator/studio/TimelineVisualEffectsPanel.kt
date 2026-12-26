@@ -265,7 +265,7 @@ fun TimelineVisualEffectsPanel(
                 ) { Text("SAVE TRANSITION") }
             }
             Text(status, color = VisualMuted, fontSize = 10.sp)
-            Text("Fade-to-black is shown in timeline preview. Cross-dissolve and wipe remain saved as transition metadata until the multi-frame compositor is added.", color = VisualMuted, fontSize = 9.sp)
+            Text("Fade-to-black now renders in preview and MP4 export. Cross-dissolve and wipe remain transition metadata until multi-stream compositing is added.", color = VisualMuted, fontSize = 9.sp)
         }
     }
 }
