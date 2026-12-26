@@ -961,14 +961,18 @@ private fun ClipTimelinePanel(
 ) {
     val scope = rememberCoroutineScope()
     val clips = remember(projectId) { mutableStateListOf<ProjectClip>() }
+    val videoTracks = remember(projectId) { mutableStateListOf<StudioTrack>() }
     var selectedClipId by remember(projectId) { mutableStateOf<Long?>(null) }
     var status by remember(projectId) { mutableStateOf("Select a clip, then split, reorder or delete it.") }
 
     fun refresh() {
         scope.launch {
             val updated = withContext(Dispatchers.IO) { database.getClips(projectId) }
+            val loadedTracks = withContext(Dispatchers.IO) { database.getTracks(projectId).filter { it.type == TrackType.VIDEO } }
             clips.clear()
             clips.addAll(updated)
+            videoTracks.clear()
+            videoTracks.addAll(loadedTracks)
             if (selectedClipId == null || updated.none { it.id == selectedClipId }) {
                 val firstClip = updated.firstOrNull()
                 selectedClipId = firstClip?.id
@@ -980,8 +984,11 @@ private fun ClipTimelinePanel(
     LaunchedEffect(projectId) {
         while (true) {
             val updated = withContext(Dispatchers.IO) { database.getClips(projectId) }
+            val loadedTracks = withContext(Dispatchers.IO) { database.getTracks(projectId).filter { it.type == TrackType.VIDEO } }
             clips.clear()
             clips.addAll(updated)
+            videoTracks.clear()
+            videoTracks.addAll(loadedTracks)
             if (selectedClipId == null || updated.none { it.id == selectedClipId }) {
                 selectedClipId = updated.firstOrNull()?.id
             }
@@ -1091,6 +1098,27 @@ private fun ClipTimelinePanel(
                 ) { Text("↓ MOVE LATER") }
             }
             if (selectedClip != null) {
+                val currentVideoTrack = videoTracks.firstOrNull { it.index == selectedClip.trackIndex }
+                val availableVideoTracks = videoTracks.sortedBy { it.index }
+                val currentTrackPosition = availableVideoTracks.indexOfFirst { it.index == selectedClip.trackIndex }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("VIDEO TRACK: ${currentVideoTrack?.name ?: "Track ${selectedClip.trackIndex + 1}"}", color = StudioMuted, fontSize = 10.sp)
+                    OutlinedButton(
+                        onClick = {
+                            val nextTrack = availableVideoTracks.getOrNull((currentTrackPosition + 1) % availableVideoTracks.size)
+                            if (nextTrack != null) {
+                                scope.launch {
+                                    val moved = withContext(Dispatchers.IO) {
+                                        database.moveClipToTrack(projectId, selectedClip.id, nextTrack.index)
+                                    }
+                                    refresh()
+                                    status = if (moved) "Clip moved to ${nextTrack.name}." else "Could not move clip to that track."
+                                }
+                            }
+                        },
+                        enabled = availableVideoTracks.size > 1 && currentTrackPosition >= 0
+                    ) { Text("MOVE TO NEXT TRACK", fontSize = 9.sp) }
+                }
                 var clipSpeed by remember(selectedClip.id, selectedClip.speed) { mutableStateOf(selectedClip.speed) }
                 var clipVolume by remember(selectedClip.id, selectedClip.volume) { mutableStateOf(selectedClip.volume) }
                 Surface(color = Color(0xFF20283A), shape = RoundedCornerShape(10.dp)) {
