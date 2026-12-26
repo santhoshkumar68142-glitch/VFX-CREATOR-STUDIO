@@ -5,6 +5,10 @@ import com.vfxcreator.studio.data.StudioTrack
 import com.vfxcreator.studio.data.TrackType
 
 object AudioTrackEngine {
+    fun isAudible(clip: ProjectAudioClip, track: StudioTrack?): Boolean =
+        !clip.muted && clip.volume > 0f &&
+            track?.type == TrackType.AUDIO && !track.muted && !track.hidden
+
     fun timelineEndMs(clips: List<ProjectAudioClip>): Long =
         clips.maxOfOrNull { it.timelineEndMs } ?: 0L
 
