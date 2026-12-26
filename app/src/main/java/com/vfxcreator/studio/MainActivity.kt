@@ -1113,6 +1113,7 @@ private fun TimelineExportPanel(database: ProjectDatabase, projectId: Long) {
     var exportHeight by remember(projectId) { mutableStateOf(1080) }
     var exportFps by remember(projectId) { mutableStateOf(30) }
     var exportBitrate by remember(projectId) { mutableStateOf(12_000_000f) }
+    var exportAudioBitrate by remember(projectId) { mutableStateOf(192_000f) }
     var exportCodec by remember(projectId) { mutableStateOf(VideoCodec.H264) }
     var includeExportAudio by remember(projectId) { mutableStateOf(true) }
     val exporter = remember(context, projectId) {
@@ -1171,6 +1172,8 @@ private fun TimelineExportPanel(database: ProjectDatabase, projectId: Long) {
                 onClick = { includeExportAudio = !includeExportAudio },
                 modifier = Modifier.fillMaxWidth()
             ) { Text(if (includeExportAudio) "AUDIO INCLUDED" else "AUDIO EXCLUDED") }
+            Text("Audio bitrate: ${(exportAudioBitrate / 1000f).toInt()} kbps", color = StudioMuted, fontSize = 10.sp)
+            Slider(value = exportAudioBitrate, onValueChange = { exportAudioBitrate = it }, valueRange = 64_000f..512_000f)
             Button(
                 onClick = {
                     isExporting = true
@@ -1205,7 +1208,7 @@ private fun TimelineExportPanel(database: ProjectDatabase, projectId: Long) {
                                         frameRate = exportFps,
                                         videoBitrate = exportBitrate.toInt(),
                                         videoCodec = exportCodec,
-                                        audioBitrate = 192_000,
+                                        audioBitrate = exportAudioBitrate.toInt(),
                                         includeAudio = includeExportAudio
                                     )
                                 )
