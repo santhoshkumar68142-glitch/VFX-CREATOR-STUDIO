@@ -8,6 +8,15 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TimelineVisualEffectsTest {
+    @Test fun colorGradePayloadRoundTripsAndClamps() {
+        val encoded = TimelineVisualEffects.encodeGrade(9f, -1f)
+        assertEquals(4f to 0f, TimelineVisualEffects.parseGrade(encoded))
+    }
+
+    @Test fun malformedColorGradeIsRejected() {
+        assertNull(TimelineVisualEffects.parseGrade("bad|grade"))
+    }
+
     @Test fun filterStrengthIsClamped() {
         assertEquals(0f, TimelineVisualEffects.normalizeStrength(-2f), 0.0001f)
         assertEquals(1f, TimelineVisualEffects.normalizeStrength(2f), 0.0001f)
