@@ -52,13 +52,20 @@ private val OverlayMuted = Color(0xFFA7A4B8)
 private val OverlayAccent = Color(0xFF8B5CF6)
 
 @Composable
-fun TextOverlayPreview(database: ProjectDatabase, projectId: Long, playheadMs: Long) {
+fun TextOverlayPreview(
+    database: ProjectDatabase,
+    projectId: Long,
+    playheadMs: Long,
+    hiddenTrackIds: Set<Long> = emptySet()
+) {
     val layers = remember(projectId) { mutableStateListOf<StudioLayer>() }
     LaunchedEffect(projectId) {
         while (true) {
             val saved = withContext(Dispatchers.IO) { database.getLayers(projectId) }
             layers.clear()
-            layers.addAll(saved.filter { it.type == LayerType.TEXT || it.type == LayerType.STICKER })
+            layers.addAll(saved.filter {
+                (it.type == LayerType.TEXT || it.type == LayerType.STICKER) && it.trackId !in hiddenTrackIds
+            })
             delay(500)
         }
     }
