@@ -875,7 +875,7 @@ private fun TrackManagerPanel(database: ProjectDatabase, projectId: Long) {
                                         database.updateTrackState(track.id, track.muted, !track.hidden, track.locked)
                                     }
                                     refreshTracks()
-                                    status = if (track.hidden) "Track made visible." else "Track hidden from preview/export."
+                                    status = if (track.hidden) "Track made visible." else "Track hidden from timeline MP4 export; live preview visibility is not connected yet."
                                 }
                             }.padding(6.dp)
                         )
