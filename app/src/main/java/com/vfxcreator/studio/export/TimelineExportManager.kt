@@ -47,6 +47,7 @@ import com.vfxcreator.studio.vfx.ParticleOverlay
 import com.vfxcreator.studio.vfx.ParticleOverlaySettings
 import com.vfxcreator.studio.vfx.MaskEffect
 import com.vfxcreator.studio.vfx.MaskEffectSettings
+import com.vfxcreator.studio.vfx.TransitionAlphaEffect
 import java.io.File
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
@@ -161,15 +162,41 @@ class TimelineExportManager(
                     }
                     .forEach { transition ->
                         val fromClip = clips.firstOrNull { it.id == transition.fromClipId }
-                        if (fromClip != null) {
-                            val sourceLength = (fromClip.sourceOutMs - fromClip.sourceInMs).coerceAtLeast(0L)
-                            val boundaryMs = fromClip.timelineStartMs +
-                                (sourceLength / fromClip.speed.coerceIn(0.25f, 4f)).toLong()
-                            overlays += TimelineFadeOverlay(
-                                boundaryMs = boundaryMs,
-                                durationMs = transition.durationMs,
-                                clipTimelineStartMs = clip.timelineStartMs
-                            )
+                        val toClip = clips.firstOrNull { it.id == transition.toClipId }
+                        if (fromClip != null && toClip != null) {
+                            val boundaryMs = fromClip.timelineStartMs + fromClip.timelineDurationMs
+                            if (transition.type == com.vfxcreator.studio.engine.TimelineTransitionType.FADE_BLACK) {
+                                overlays += TimelineFadeOverlay(
+                                    boundaryMs = boundaryMs,
+                                    durationMs = transition.durationMs,
+                                    clipTimelineStartMs = clip.timelineStartMs
+                                )
+                            } else if (
+                                transition.type == com.vfxcreator.studio.engine.TimelineTransitionType.CROSS_DISSOLVE ||
+                                transition.type == com.vfxcreator.studio.engine.TimelineTransitionType.WIPE_LEFT
+                            ) {
+                                val overlapStart = maxOf(fromClip.timelineStartMs, toClip.timelineStartMs)
+                                val overlapEnd = minOf(
+                                    fromClip.timelineStartMs + fromClip.timelineDurationMs,
+                                    toClip.timelineStartMs + toClip.timelineDurationMs
+                                )
+                                val overlapDuration = (overlapEnd - overlapStart).coerceAtLeast(0L)
+                                val duration = minOf(transition.durationMs, overlapDuration)
+                                if (duration > 0L && (clip.id == fromClip.id || clip.id == toClip.id)) {
+                                    val mode = if (transition.type == com.vfxcreator.studio.engine.TimelineTransitionType.WIPE_LEFT) {
+                                        TransitionAlphaEffect.Mode.WIPE_LEFT
+                                    } else {
+                                        TransitionAlphaEffect.Mode.CROSS_DISSOLVE
+                                    }
+                                    clipVideoEffects += TransitionAlphaEffect(
+                                        clipTimelineStartMs = clip.timelineStartMs,
+                                        transitionStartMs = overlapEnd - duration,
+                                        durationMs = duration,
+                                        mode = mode,
+                                        incoming = clip.id == toClip.id
+                                    )
+                                }
+                            }
                         }
                     }
                 val particleSettings = effects.firstOrNull { it.enabled && it.type == "global_particles" }
