@@ -93,7 +93,8 @@ class LiveAudioPreviewMixer(context: Context) {
             val clipTimelineEnd = clip.timelineStartMs + clipTimelineDuration
             val active = clip.sourceDurationMs > 0L &&
                 playheadMs >= clip.timelineStartMs &&
-                playheadMs < clipTimelineEnd
+                playheadMs < clipTimelineEnd &&
+                AudioTrackEngine.isAudible(clip, track)
 
             if (!active) {
                 if (entry.player.isPlaying) entry.player.pause()
