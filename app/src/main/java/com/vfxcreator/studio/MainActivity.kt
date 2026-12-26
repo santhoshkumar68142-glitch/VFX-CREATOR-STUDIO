@@ -1105,15 +1105,16 @@ private fun ClipTimelinePanel(
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("CLIP TIMELINE", color = StudioText, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Text("${clips.size} clip(s)", color = Color(0xFFB9A5FF), fontSize = 11.sp)
+                Text("${clips.size} video • ${audioClips.size} audio • ${formatTimecode(playheadMs)}", color = Color(0xFFB9A5FF), fontSize = 10.sp)
             }
-            if (clips.isEmpty()) {
-                Text("Import video clips to build your timeline.", color = StudioMuted, fontSize = 11.sp)
+            if (clips.isEmpty() && audioClips.isEmpty()) {
+                Text("Import video or audio media to build your timeline.", color = StudioMuted, fontSize = 11.sp)
             } else {
                 val timelineScroll = rememberScrollState()
                 val maxTimelineMs = maxOf(
                     durationMs,
-                    clips.maxOfOrNull { it.timelineStartMs + it.timelineDurationMs } ?: 0L
+                    clips.maxOfOrNull { it.timelineStartMs + it.timelineDurationMs } ?: 0L,
+                    audioClips.maxOfOrNull { it.timelineEndMs } ?: 0L
                 ).coerceAtLeast(5000L)
                 val rulerTicks = ((maxTimelineMs / 5000L) + 1L).coerceIn(2L, 25L).toInt()
                 Row(
@@ -1129,8 +1130,11 @@ private fun ClipTimelinePanel(
                         }
                     }
                 }
-                val trackIndices = (videoTracks.map { it.index } + clips.map { it.trackIndex }).distinct().sorted()
-                trackIndices.forEach { trackIndex ->
+                if (clips.isEmpty()) {
+                    Text("No video clips yet. Audio tracks remain available below.", color = StudioMuted, fontSize = 10.sp)
+                } else {
+                    val trackIndices = (videoTracks.map { it.index } + clips.map { it.trackIndex }).distinct().sorted()
+                    trackIndices.forEach { trackIndex ->
                     val track = videoTracks.firstOrNull { it.index == trackIndex }
                     val laneClips = clips.filter { it.trackIndex == trackIndex }.sortedBy { it.timelineStartMs }
                     Row(
@@ -1178,12 +1182,13 @@ private fun ClipTimelinePanel(
                         }
                     }
                 }
-                Text(
-                    "Tap a video or audio block to select it. Audio selection opens its controls in the AUDIO tool. Block length represents timeline duration; empty space represents a gap.",
-                    color = StudioMuted,
-                    fontSize = 9.sp,
-                    lineHeight = 13.sp
-                )
+                    Text(
+                        "Tap a video or audio block to select it. Audio selection opens its controls in the AUDIO tool. Block length represents timeline duration; empty space represents a gap.",
+                        color = StudioMuted,
+                        fontSize = 9.sp,
+                        lineHeight = 13.sp
+                    )
+                }
                 if (audioTracks.isNotEmpty()) {
                     Divider(color = Color(0xFF30394D))
                     Text("AUDIO LANES", color = StudioText, fontSize = 9.sp, fontWeight = FontWeight.Bold)
