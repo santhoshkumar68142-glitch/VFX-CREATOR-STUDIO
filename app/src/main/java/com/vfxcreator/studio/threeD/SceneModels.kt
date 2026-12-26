@@ -31,3 +31,46 @@ data class SceneCamera(
     val rotation: Vector3 = Vector3(),
     val fieldOfViewDegrees: Float = 50f
 )
+
+
+data class ThreeDSceneSettings(
+    val rotationX: Float = 25f,
+    val rotationY: Float = -30f,
+    val rotationZ: Float = 0f,
+    val scale: Float = 1f,
+    val rotationSpeed: Float = 1f,
+    val autoRotate: Boolean = true,
+    val modelUri: String? = null
+)
+
+object ThreeDSceneSettingsCodec {
+    fun encode(settings: ThreeDSceneSettings): String {
+        return org.json.JSONObject().apply {
+            put("rotationX", settings.rotationX.toDouble())
+            put("rotationY", settings.rotationY.toDouble())
+            put("rotationZ", settings.rotationZ.toDouble())
+            put("scale", settings.scale.toDouble())
+            put("rotationSpeed", settings.rotationSpeed.toDouble())
+            put("autoRotate", settings.autoRotate)
+            put("modelUri", settings.modelUri)
+        }.toString()
+    }
+
+    fun decode(json: String?): ThreeDSceneSettings {
+        if (json.isNullOrBlank()) return ThreeDSceneSettings()
+        return try {
+            val value = org.json.JSONObject(json)
+            ThreeDSceneSettings(
+                rotationX = value.optDouble("rotationX", 25.0).toFloat().coerceIn(-180f, 180f),
+                rotationY = value.optDouble("rotationY", -30.0).toFloat().coerceIn(-180f, 180f),
+                rotationZ = value.optDouble("rotationZ", 0.0).toFloat().coerceIn(-180f, 180f),
+                scale = value.optDouble("scale", 1.0).toFloat().coerceIn(0.4f, 1.6f),
+                rotationSpeed = value.optDouble("rotationSpeed", 1.0).toFloat().coerceIn(0f, 3f),
+                autoRotate = value.optBoolean("autoRotate", true),
+                modelUri = value.optString("modelUri").takeIf { it.isNotBlank() && it != "null" }
+            )
+        } catch (_: Exception) {
+            ThreeDSceneSettings()
+        }
+    }
+}
