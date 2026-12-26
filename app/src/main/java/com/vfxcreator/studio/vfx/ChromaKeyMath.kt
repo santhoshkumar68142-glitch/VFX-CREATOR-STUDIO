@@ -6,8 +6,11 @@ import kotlin.math.sqrt
 
 object ChromaKeyMath {
     /** Returns 0 for fully keyed pixels and 1 for fully retained pixels. */
-    fun retainAlpha(red: Float, green: Float, blue: Float, keyRed: Float, keyGreen: Float,
-                    keyBlue: Float, settings: ChromaKeySettings): Float {
+    fun retainAlpha(
+        red: Float, green: Float, blue: Float,
+        keyRed: Float, keyGreen: Float, keyBlue: Float,
+        settings: ChromaKeySettings
+    ): Float {
         val config = settings.normalized()
         if (!config.enabled) return 1f
         val distance = sqrt(
@@ -18,22 +21,22 @@ object ChromaKeyMath {
         val low = config.threshold.coerceIn(0f, 1f)
         val high = (low + config.softness.coerceAtLeast(0.001f)).coerceAtMost(1f)
         val linear = ((distance - low) / (high - low).coerceAtLeast(0.0001f)).coerceIn(0f, 1f)
-        // Smoothstep gives a softer alpha transition and reduces harsh key edges.
         return linear * linear * (3f - 2f * linear)
     }
 
     /**
-     * Reduces color spill from the dominant channel of the selected key color.
-     * The returned channels remain normalized to the 0..1 range.
+     * Reduces key-colour spill only in pixels close to the keyed colour.
+     * keyInfluence is normally 1 - retainAlpha for the same pixel.
      */
     fun suppressSpill(
         pixel: RgbColor,
         keyRed: Float,
         keyGreen: Float,
         keyBlue: Float,
-        amount: Float
+        amount: Float,
+        keyInfluence: Float = 1f
     ): RgbColor {
-        val strength = amount.coerceIn(0f, 1f)
+        val strength = amount.coerceIn(0f, 1f) * keyInfluence.coerceIn(0f, 1f)
         if (strength <= 0f) return pixel.copy(
             red = pixel.red.coerceIn(0f, 1f),
             green = pixel.green.coerceIn(0f, 1f),
