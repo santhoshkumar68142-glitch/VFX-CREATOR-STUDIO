@@ -9,7 +9,8 @@ import org.junit.Test
 
 class TimelineVisualEffectsTest {
     @Test fun colorGradePayloadRoundTripsAndClamps() {
-        val encoded = TimelineVisualEffects.encodeGrade(9f, -1f)
+        val encoded = TimelineVisualEffects.encodeGrade(9f, -1f, 3f)
+        assertEquals(Triple(4f, 0f, 2f), TimelineVisualEffects.parseGradeFull(encoded))
         assertEquals(4f to 0f, TimelineVisualEffects.parseGrade(encoded))
     }
 
