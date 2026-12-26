@@ -1080,45 +1080,82 @@ private fun ClipTimelinePanel(
                 Text("${clips.size} clip(s)", color = Color(0xFFB9A5FF), fontSize = 11.sp)
             }
             if (clips.isEmpty()) {
-                Text("Timeline clip is being prepared.", color = StudioMuted, fontSize = 11.sp)
+                Text("Import video clips to build your timeline.", color = StudioMuted, fontSize = 11.sp)
             } else {
+                val timelineScroll = rememberScrollState()
+                val maxTimelineMs = maxOf(
+                    durationMs,
+                    clips.maxOfOrNull { it.timelineStartMs + it.timelineDurationMs } ?: 0L
+                ).coerceAtLeast(5000L)
+                val rulerTicks = ((maxTimelineMs / 5000L) + 1L).coerceIn(2L, 25L).toInt()
                 Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    clips.forEachIndexed { index, clip ->
-                        val isSelected = clip.id == selectedClipId
-                        Column(
-                            Modifier.width(156.dp)
-                                .background(if (isSelected) Color(0xFF44336F) else Color(0xFF20283A), RoundedCornerShape(8.dp))
-                                .clickable {
-                                    selectedClipId = clip.id
-                                    onSelectClip(clip)
-                                }
-                                .padding(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text(
-                                (if (isSelected) "●  " else "") + "VIDEO ${index + 1}  •  TRACK ${clip.trackIndex + 1}",
-                                color = StudioText,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
-                                maxLines = 1
-                            )
-                            Text(
-                                formatTimecode(clip.sourceInMs) + " – " + if (clip.sourceOutMs > 0L) formatTimecode(clip.sourceOutMs) else "Full media",
-                                color = StudioMuted,
-                                fontSize = 10.sp,
-                                maxLines = 1
-                            )
-                            Text(
-                                "At ${formatTimecode(clip.timelineStartMs)}",
-                                color = Color(0xFFB9A5FF),
-                                fontSize = 9.sp
-                            )
+                    Text("TIME", Modifier.width(64.dp), color = StudioMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.weight(1f).horizontalScroll(timelineScroll)) {
+                        repeat(rulerTicks) { tick ->
+                            Box(Modifier.width(110.dp).height(22.dp), contentAlignment = Alignment.CenterStart) {
+                                Text(formatTimecode(tick * 5000L), color = StudioMuted, fontSize = 9.sp)
+                            }
                         }
                     }
                 }
+                val trackIndices = (videoTracks.map { it.index } + clips.map { it.trackIndex }).distinct().sorted()
+                trackIndices.forEach { trackIndex ->
+                    val track = videoTracks.firstOrNull { it.index == trackIndex }
+                    val laneClips = clips.filter { it.trackIndex == trackIndex }.sortedBy { it.timelineStartMs }
+                    Row(
+                        Modifier.fillMaxWidth().height(58.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.width(64.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("VIDEO", color = StudioMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            Text(track?.name ?: "Track ${trackIndex + 1}", color = StudioText, fontSize = 9.sp, maxLines = 1)
+                        }
+                        Row(
+                            Modifier.weight(1f).height(52.dp)
+                                .background(Color(0xFF0B1220), RoundedCornerShape(8.dp))
+                                .horizontalScroll(timelineScroll),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            laneClips.forEachIndexed { laneIndex, clip ->
+                                val gapMs = if (laneIndex == 0) clip.timelineStartMs else
+                                    (clip.timelineStartMs - (laneClips[laneIndex - 1].timelineStartMs + laneClips[laneIndex - 1].timelineDurationMs)).coerceAtLeast(0L)
+                                if (gapMs > 0L) {
+                                    Spacer(Modifier.width((gapMs / 1000f * 22f).coerceIn(0f, 1200f).dp))
+                                }
+                                val isSelected = clip.id == selectedClipId
+                                Column(
+                                    Modifier.width((clip.timelineDurationMs.coerceAtLeast(1800L) / 1000f * 22f).coerceIn(72f, 280f).dp)
+                                        .height(42.dp)
+                                        .background(if (isSelected) Color(0xFF6546A5) else Color(0xFF24516A), RoundedCornerShape(7.dp))
+                                        .clickable {
+                                            selectedClipId = clip.id
+                                            onSelectClip(clip)
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        (if (isSelected) "● " else "") + "CLIP ${clips.indexOf(clip) + 1}",
+                                        color = Color.White,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                    Text(formatTimecode(clip.timelineDurationMs), color = Color(0xFFE0D7FF), fontSize = 8.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+                Text(
+                    "Tap a clip block to select it. Block length represents its timeline duration; empty space represents a gap.",
+                    color = StudioMuted,
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp
+                )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(
