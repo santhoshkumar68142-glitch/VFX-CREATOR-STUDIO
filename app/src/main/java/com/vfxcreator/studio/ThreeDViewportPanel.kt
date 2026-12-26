@@ -131,8 +131,9 @@ private class CubeRenderer : GLSurfaceView.Renderer {
         GLES20.glEnableVertexAttribArray(color)
         GLES20.glVertexAttribPointer(color, 3, GLES20.GL_FLOAT, false, 24, buffer)
         GLES20.glUniformMatrix4fv(matrix, 1, false, mvp, 0)
-        indexBuffer?.position(0)
-        GLES20.glDrawElements(GLES20.GL_TRIANGLES, 36, GLES20.GL_UNSIGNED_SHORT, indexBuffer)
+        val indices = indexBuffer ?: return
+        indices.position(0)
+        GLES20.glDrawElements(GLES20.GL_TRIANGLES, 36, GLES20.GL_UNSIGNED_SHORT, indices)
         GLES20.glDisableVertexAttribArray(position)
         GLES20.glDisableVertexAttribArray(color)
     }
