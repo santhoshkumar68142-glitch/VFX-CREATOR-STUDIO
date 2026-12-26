@@ -1125,16 +1125,25 @@ private fun TimelineExportPanel(database: ProjectDatabase, projectId: Long) {
                             val audioTracks = withContext(Dispatchers.IO) {
                                 database.getTracks(projectId).filter { it.type == TrackType.AUDIO }
                             }
+                            val textLayers = withContext(Dispatchers.IO) {
+                                database.getLayers(projectId).filter { it.type == LayerType.TEXT || it.type == LayerType.STICKER }
+                            }
+                            val keyframes = withContext(Dispatchers.IO) {
+                                textLayers.flatMap { layer ->
+                                    listOf("OPACITY", "SCALE", "ROTATION", "POSITION_X", "POSITION_Y")
+                                        .flatMap { property -> database.getKeyframes(layer.id, property) }
+                                }
+                            }
                             if (clips.isEmpty()) {
                                 isExporting = false
                                 status = "Add at least one video clip before exporting."
                             } else {
-                                exporter.start(clips, effects, audioClips, audioTracks)
+                                exporter.start(clips, effects, audioClips, audioTracks, textLayers, keyframes)
                                 val activeAudioCount = audioClips.count { clip ->
                                     !clip.muted && clip.volume > 0f &&
                                         audioTracks.any { it.id == clip.trackId && !it.muted }
                                 }
-                                status = "Exporting ${clips.size} video clip(s) and ${activeAudioCount} audio clip(s) with saved filters..."
+                                status = "Exporting ${clips.size} video clip(s), ${textLayers.size} text/sticker layer(s), and ${activeAudioCount} audio clip(s)..."
                             }
                         } catch (error: Exception) {
                             isExporting = false
