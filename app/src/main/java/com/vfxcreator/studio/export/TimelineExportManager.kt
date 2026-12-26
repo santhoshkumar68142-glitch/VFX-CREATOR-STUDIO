@@ -19,6 +19,7 @@ import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
+import androidx.media3.effect.OverlayEffect
 import com.vfxcreator.studio.data.StudioEffect
 import com.vfxcreator.studio.engine.TimelineVisualEffects
 import androidx.media3.transformer.ExportException
@@ -26,6 +27,9 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.vfxcreator.studio.data.ProjectClip
+import com.vfxcreator.studio.data.StudioLayer
+import com.vfxcreator.studio.data.StudioKeyframe
+import com.vfxcreator.studio.data.LayerType
 import com.vfxcreator.studio.data.AudioMixSettings
 import com.vfxcreator.studio.data.ProjectAudioClip
 import com.vfxcreator.studio.engine.AudioEnvelope
@@ -57,7 +61,9 @@ class TimelineExportManager(
         clips: List<ProjectClip>,
         effects: List<StudioEffect> = emptyList(),
         audioClips: List<ProjectAudioClip> = emptyList(),
-        audioTracks: List<StudioTrack> = emptyList()
+        audioTracks: List<StudioTrack> = emptyList(),
+        textLayers: List<StudioLayer> = emptyList(),
+        keyframes: List<StudioKeyframe> = emptyList()
     ) {
         if (transformer != null) {
             onError("A timeline export is already running.")
@@ -112,6 +118,16 @@ class TimelineExportManager(
                     audioProcessors += ConstantGainAudioProcessor(volume)
                 }
                 clipVideoEffects += videoEffects
+                val overlays = textLayers.filter { layer ->
+                    (layer.type == LayerType.TEXT || layer.type == LayerType.STICKER) && layer.durationMs > 0L
+                }.map { layer ->
+                    TimelineTextOverlay(
+                        layer = layer,
+                        keyframes = keyframes.filter { it.layerId == layer.id },
+                        clipTimelineStartMs = clip.timelineStartMs
+                    )
+                }
+                if (overlays.isNotEmpty()) clipVideoEffects += OverlayEffect(overlays)
                 EditedMediaItem.Builder(mediaItem)
                     .setEffects(Effects(audioProcessors, clipVideoEffects))
                     .build()
