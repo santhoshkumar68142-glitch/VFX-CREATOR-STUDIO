@@ -615,6 +615,24 @@ private fun EditorScreen(
                     }
                 }
             }
+            if (videoUri != null) {
+                ClipTimelinePanel(
+                    database = database,
+                    projectId = project.id,
+                    player = player,
+                    playheadMs = playheadMs,
+                    durationMs = durationMs,
+                    onSelectClip = { clip ->
+                        isTimelineMode = false
+                        selectedClipUri = clip.mediaUri
+                        selectedClipStartMs = clip.sourceInMs
+                        playbackSpeed = clip.speed.coerceIn(0.25f, 4f)
+                        previewVolume = clip.volume.coerceIn(0f, 1f)
+                        player?.setPlaybackSpeed(playbackSpeed)
+                        player?.volume = if (isMuted) 0f else previewVolume
+                    }
+                )
+            }
             if (player != null) {
                 OutlinedButton(
                     onClick = {
@@ -872,24 +890,6 @@ private fun EditorScreen(
             }
 
             if (videoUri != null) {
-                if (activeEditorTool == "EDIT") {
-                ClipTimelinePanel(
-                    database = database,
-                    projectId = project.id,
-                    player = player,
-                    playheadMs = playheadMs,
-                    durationMs = durationMs,
-                    onSelectClip = { clip ->
-                        isTimelineMode = false
-                        selectedClipUri = clip.mediaUri
-                        selectedClipStartMs = clip.sourceInMs
-                        playbackSpeed = clip.speed.coerceIn(0.25f, 4f)
-                        previewVolume = clip.volume.coerceIn(0f, 1f)
-                        player?.setPlaybackSpeed(playbackSpeed)
-                        player?.volume = if (isMuted) 0f else previewVolume
-                    }
-                )
-                }
 
                 if (activeEditorTool == "EXPORT") {
                 TimelineExportPanel(database = database, projectId = project.id)
