@@ -38,4 +38,24 @@ class TimelineEngineTest {
         assertEquals(0f, TimelineEngine.evaluateKeyframes(frames, 700, 1f), 0.0001f)
         assertEquals(1f, TimelineEngine.evaluateKeyframes(frames, 1000, 0f), 0.0001f)
     }
+    @Test
+    fun easeInOutHasMidpointAndStableEndpoints() {
+        val frames = listOf(
+            StudioKeyframe(1, 1, 1, "scale", 0, 1f, InterpolationType.EASE_IN_OUT),
+            StudioKeyframe(2, 1, 1, "scale", 1000, 3f, InterpolationType.LINEAR)
+        )
+        assertEquals(1f, TimelineEngine.evaluateKeyframes(frames, 0, 0f), 0.0001f)
+        assertEquals(2f, TimelineEngine.evaluateKeyframes(frames, 500, 0f), 0.0001f)
+        assertEquals(3f, TimelineEngine.evaluateKeyframes(frames, 1000, 0f), 0.0001f)
+    }
+
+    @Test
+    fun keyframesAreEvaluatedInTimeOrderRegardlessOfInputOrder() {
+        val frames = listOf(
+            StudioKeyframe(2, 1, 1, "rotation", 1000, 10f, InterpolationType.LINEAR),
+            StudioKeyframe(1, 1, 1, "rotation", 0, 0f, InterpolationType.LINEAR)
+        )
+        assertEquals(5f, TimelineEngine.evaluateKeyframes(frames, 500, -1f), 0.0001f)
+    }
+
 }
