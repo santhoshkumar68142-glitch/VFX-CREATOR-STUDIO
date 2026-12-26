@@ -687,6 +687,7 @@ private fun EditorScreen(
             TrackManagerPanel(database = database, projectId = project.id)
             AudioTrackPanel(database = database, projectId = project.id, onImportAudio = onImportAudio)
             TextOverlayStudioPanel(database = database, projectId = project.id, playheadMs = playheadMs, defaultDurationMs = durationMs.takeIf { it > 0L } ?: 3000L)
+            KeyframeAnimationPanel(database = database, projectId = project.id, playheadMs = playheadMs)
             TimelineVisualEffectsPanel(
                 database = database,
                 projectId = project.id,
