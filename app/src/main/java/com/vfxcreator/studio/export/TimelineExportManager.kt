@@ -103,7 +103,7 @@ class TimelineExportManager(
                 ?.let { MaskEffectSettings.parse(it.parametersJson) }
                 ?.let { MaskEffect(it) }
             val videoEffects = filterEffects + gradeEffects + listOfNotNull(chromaKey, mask)
-            val editedItems = clips.sortedBy { it.timelineStartMs }.map { clip ->
+            val clipItems = clips.sortedWith(compareBy<ProjectClip> { it.trackIndex }.thenBy { it.timelineStartMs }).map { clip ->
                 val sourceEnd = if (clip.sourceOutMs > clip.sourceInMs) {
                     clip.sourceOutMs
                 } else {
@@ -178,14 +178,23 @@ class TimelineExportManager(
                     overlays += ParticleOverlay(particleSettings, clip.timelineStartMs)
                 }
                 if (overlays.isNotEmpty()) clipVideoEffects += OverlayEffect(overlays)
-                EditedMediaItem.Builder(mediaItem)
+                val editedItem = EditedMediaItem.Builder(mediaItem)
                     .setFrameRate(renderProfile.frameRate)
                     .setRemoveAudio(!renderProfile.includeAudio)
                     .setEffects(Effects(audioProcessors, clipVideoEffects))
                     .build()
+                clip to editedItem
             }
 
-            val sequences = mutableListOf(EditedMediaItemSequence(editedItems))
+            // Each video clip is a parallel composition sequence. This preserves its
+            // timelineStartMs and allows overlapping clips on separate tracks to composite.
+            val sequences = clipItems.map { (clip, editedItem) ->
+                val sequenceBuilder = EditedMediaItemSequence.Builder()
+                val startUs = Math.multiplyExact(clip.timelineStartMs.coerceAtLeast(0L), 1_000L)
+                if (startUs > 0L) sequenceBuilder.addGap(startUs)
+                sequenceBuilder.addItem(editedItem)
+                sequenceBuilder.build()
+            }.toMutableList()
             (if (renderProfile.includeAudio) AudioTrackEngine.exportableClips(audioClips, audioTracks) else emptyList())
                 .forEach { clip ->
                     val sourceEnd = if (clip.sourceOutMs > clip.sourceInMs) {
