@@ -76,12 +76,12 @@ fun AdvancedWorkspaceHub() {
             val active = workspaces[selected]
             Text(active.title.uppercase(), color = Color(0xFFC4B5FD), fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Text(active.summary, color = Color(0xFFA7A4B8), fontSize = 11.sp)
-            Text("MODULE STATUS: \${active.maturity}", color = Color(0xFF86EFAC), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text("MODULE STATUS: ${active.maturity}", color = Color(0xFF86EFAC), fontSize = 9.sp, fontWeight = FontWeight.Bold)
             when (selected) {
                 0 -> Text("Create and reopen local projects from the Home screen.", color = Color.White, fontSize = 11.sp)
                 1 -> Text("Video import, playback, trim, split, multi-clip timeline and MP4 export are available.", color = Color.White, fontSize = 11.sp)
                 2 -> {
-                    Text("Chroma softness \${(chromaSoftness * 100).toInt()}% • blend mode \${blend.name}", color = Color.White, fontSize = 11.sp)
+                    Text("Chroma softness ${(chromaSoftness * 100).toInt()}% • blend mode ${blend.name}", color = Color.White, fontSize = 11.sp)
                     Slider(value = chromaSoftness, onValueChange = { chromaSoftness = it }, valueRange = 0f..1f)
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         StudioBlendMode.values().forEach { mode ->
@@ -93,7 +93,7 @@ fun AdvancedWorkspaceHub() {
                 3 -> Text("3D scene model foundation exists. Real-time mesh viewport, import pipeline and GPU rendering are not connected yet.", color = Color(0xFFFBBF24), fontSize = 10.sp)
                 4 -> Text("Text and sticker preview plus keyframe editor are available. Animated overlay export is not connected yet.", color = Color(0xFFFBBF24), fontSize = 10.sp)
                 5 -> {
-                    Text("Exposure \${exposure.format2()} • Contrast \${contrast.format2()} • Saturation \${saturation.format2()}", color = Color.White, fontSize = 10.sp)
+                    Text("Exposure ${exposure.format2()} • Contrast ${contrast.format2()} • Saturation ${saturation.format2()}", color = Color.White, fontSize = 10.sp)
                     Slider(value = exposure, onValueChange = { exposure = it }, valueRange = -4f..4f)
                     Slider(value = contrast, onValueChange = { contrast = it }, valueRange = 0f..3f)
                     Slider(value = saturation, onValueChange = { saturation = it }, valueRange = 0f..3f)
@@ -102,7 +102,7 @@ fun AdvancedWorkspaceHub() {
                 6 -> Text("Audio tracks, live mixer, per-clip gain and fade envelopes are implemented in preview/export.", color = Color.White, fontSize = 10.sp)
                 7 -> Text("AI model/service is not configured. No fake AI processing is shown; add a real on-device model or an optional service before enabling tools.", color = Color(0xFFFBBF24), fontSize = 10.sp)
                 8 -> {
-                    Text("Particle emission rate: \${particleRate.toInt()} / sec", color = Color.White, fontSize = 10.sp)
+                    Text("Particle emission rate: ${particleRate.toInt()} / sec", color = Color.White, fontSize = 10.sp)
                     Slider(value = particleRate, onValueChange = { particleRate = it }, valueRange = 0f..500f)
                     Text("Particle simulation math exists; GPU particle rendering and final-video compositing remain to be integrated.", color = Color(0xFFFBBF24), fontSize = 9.sp)
                 }
@@ -117,7 +117,7 @@ fun AdvancedWorkspaceHub() {
                 11 -> Text("Project database, local project management and device storage are available. Backup/recovery controls remain planned.", color = Color.White, fontSize = 10.sp)
             }
             if (selected == 4) {
-                Text("Transition preview easing: \${(StudioTransitionMath.progress(transitionMs.toLong(), 1000L) * 100).toInt()}%", color = Color.White, fontSize = 10.sp)
+                Text("Transition preview easing: ${(StudioTransitionMath.progress(transitionMs.toLong(), 1000L) * 100).toInt()}%", color = Color.White, fontSize = 10.sp)
                 Slider(value = transitionMs, onValueChange = { transitionMs = it }, valueRange = 0f..1000f)
             }
             Text(status, color = Color(0xFFA7A4B8), fontSize = 9.sp)
