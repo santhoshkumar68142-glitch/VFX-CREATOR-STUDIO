@@ -88,7 +88,7 @@ fun AdvancedWorkspaceHub() {
                             OutlinedButton(onClick = { blend = mode }) { Text(mode.name, fontSize = 9.sp) }
                         }
                     }
-                    Text("Control model only: shader-based chroma compositing and multi-layer render output still require renderer integration.", color = Color(0xFFFBBF24), fontSize = 9.sp)
+                    Text("GPU green-screen keying is available in the Chroma Key panel. Multi-video compositing and advanced masks still need integration.", color = Color(0xFFFBBF24), fontSize = 9.sp)
                 }
                 3 -> {
                     Text("3D scene model foundation exists. Live OpenGL ES viewport is active; mesh import, modeling tools and final-video rendering remain to be integrated.", color = Color(0xFFFBBF24), fontSize = 10.sp)
@@ -100,7 +100,7 @@ fun AdvancedWorkspaceHub() {
                     Slider(value = exposure, onValueChange = { exposure = it }, valueRange = -4f..4f)
                     Slider(value = contrast, onValueChange = { contrast = it }, valueRange = 0f..3f)
                     Slider(value = saturation, onValueChange = { saturation = it }, valueRange = 0f..3f)
-                    Text("Grade controls are staged here; a full GPU color-grade effect must be connected to preview and export.", color = Color(0xFFFBBF24), fontSize = 9.sp)
+                    Text("Exposure and contrast now apply to preview and MP4 export. HSL, temperature, tint and curves remain to be added.", color = Color(0xFFFBBF24), fontSize = 9.sp)
                 }
                 6 -> Text("Audio tracks, live mixer, per-clip gain and fade envelopes are implemented in preview/export.", color = Color.White, fontSize = 10.sp)
                 7 -> {
