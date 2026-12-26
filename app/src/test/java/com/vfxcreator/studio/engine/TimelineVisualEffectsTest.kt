@@ -44,7 +44,7 @@ class TimelineVisualEffectsTest {
     @Test fun seekConvertsTimelineTimeToSourceTimeForSpeedAdjustedClip() {
         val clips = listOf(
             clip(1L, 0L, 1000L).copy(speed = 2f),
-            clip(2L, 0L, 1500L).copy(speed = 0.5f)
+            clip(2L, 500L, 2000L).copy(speed = 0.5f)
         )
         assertEquals(1 to 375L, TimelineVisualEffects.resolveSeek(clips, 1250L))
         assertEquals(1 to 750L, TimelineVisualEffects.resolveSeek(clips, 2000L))
