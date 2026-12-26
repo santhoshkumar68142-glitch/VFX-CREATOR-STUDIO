@@ -35,13 +35,17 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import com.vfxcreator.studio.threeD.ObjMeshData
 import com.vfxcreator.studio.threeD.ObjMeshLoader
+import com.vfxcreator.studio.threeD.ThreeDSceneSettings
+import com.vfxcreator.studio.threeD.ThreeDSceneSettingsCodec
+import com.vfxcreator.studio.data.ProjectDatabase
+import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicReference
 
 @Composable
-fun ThreeDViewportPanel() {
+fun ThreeDViewportPanel(database: ProjectDatabase, projectId: Long) {
     var rotationSpeed by remember { mutableStateOf(1f) }
     var rotationX by remember { mutableStateOf(25f) }
     var rotationY by remember { mutableStateOf(-30f) }
@@ -50,21 +54,55 @@ fun ThreeDViewportPanel() {
     var autoRotate by remember { mutableStateOf(true) }
     var renderer by remember { mutableStateOf<CubeRenderer?>(null) }
     var modelStatus by remember { mutableStateOf("Built-in cube loaded. Import a Wavefront .obj mesh to preview your own model.") }
+    var modelUri by remember { mutableStateOf<String?>(null) }
+    var sceneLoaded by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
+    LaunchedEffect(projectId) {
+        val settings = withContext(Dispatchers.IO) {
+            ThreeDSceneSettingsCodec.decode(database.getThreeDScene(projectId))
+        }
+        rotationX = settings.rotationX
+        rotationY = settings.rotationY
+        rotationZ = settings.rotationZ
+        objectScale = settings.scale
+        rotationSpeed = settings.rotationSpeed
+        autoRotate = settings.autoRotate
+        modelUri = settings.modelUri
+        sceneLoaded = true
+    }
     val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
                 try {
+                    try { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { }
                     val mesh = withContext(Dispatchers.IO) {
                         context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { ObjMeshLoader.parse(it.readText()) }
                             ?: throw IllegalStateException("Could not read the selected OBJ file.")
                     }
                     renderer?.setMesh(mesh) ?: throw IllegalStateException("3D viewport is not ready yet.")
+                    modelUri = uri.toString()
                     modelStatus = "OBJ model loaded: " + mesh.vertexCount + " vertices • " + mesh.triangleCount + " triangles."
                 } catch (error: Exception) {
                     modelStatus = "OBJ import failed: " + (error.localizedMessage ?: "invalid model")
                 }
+            }
+        }
+    }
+
+    LaunchedEffect(renderer, modelUri, sceneLoaded) {
+        val savedUri = modelUri
+        val activeRenderer = renderer
+        if (sceneLoaded && savedUri != null && activeRenderer != null) {
+            try {
+                val mesh = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(android.net.Uri.parse(savedUri))?.bufferedReader()?.use { ObjMeshLoader.parse(it.readText()) }
+                        ?: throw IllegalStateException("Saved model file is no longer available.")
+                }
+                activeRenderer.setMesh(mesh)
+                modelStatus = "Restored saved OBJ model: " + mesh.vertexCount + " vertices."
+            } catch (error: Exception) {
+                modelStatus = "Saved model unavailable: " + (error.localizedMessage ?: "permission or file missing")
             }
         }
     }
@@ -74,6 +112,15 @@ fun ThreeDViewportPanel() {
             Text("LIVE 3D VIEWPORT • OBJECT TRANSFORM", color = Color.White, fontSize = 11.sp)
             OutlinedButton(onClick = { modelPicker.launch(arrayOf("model/obj", "text/plain", "application/octet-stream")) }, modifier = Modifier.fillMaxWidth()) {
                 Text("IMPORT 3D MODEL (.OBJ)", fontSize = 10.sp)
+            }
+            Button(onClick = {
+                scope.launch {
+                    val settings = ThreeDSceneSettings(rotationX, rotationY, rotationZ, objectScale, rotationSpeed, autoRotate, modelUri)
+                    val saved = withContext(Dispatchers.IO) { database.saveThreeDScene(projectId, ThreeDSceneSettingsCodec.encode(settings)) }
+                    modelStatus = if (saved) "3D scene settings saved to this project." else "Could not save 3D scene settings."
+                }
+            }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF256D58))) {
+                Text("SAVE 3D SCENE", fontSize = 10.sp)
             }
             Text(modelStatus, color = Color(0xFFA7A4B8), fontSize = 9.sp)
             AndroidView(
@@ -124,7 +171,7 @@ fun ThreeDViewportPanel() {
             Slider(value = objectScale, onValueChange = { objectScale = it }, valueRange = 0.4f..1.6f)
             Text("Auto rotation speed: " + String.format(java.util.Locale.US, "%.1f", rotationSpeed) + "x", color = Color(0xFFA7A4B8), fontSize = 10.sp)
             Slider(value = rotationSpeed, onValueChange = { rotationSpeed = it }, valueRange = 0f..3f)
-            Text("OpenGL ES 2.0 • live X/Y/Z rotation and scale controls. Mesh import, scene persistence and 3D-to-video rendering are not yet connected.", color = Color(0xFFFBBF24), fontSize = 9.sp)
+            Text("OpenGL ES 2.0 • live transforms, OBJ mesh import and project-scoped scene settings. Mesh editing and 3D-to-video rendering remain pending.", color = Color(0xFFFBBF24), fontSize = 9.sp)
         }
     }
 }
