@@ -77,7 +77,8 @@ class TimelineExportManager(
         audioTracks: List<StudioTrack> = emptyList(),
         textLayers: List<StudioLayer> = emptyList(),
         keyframes: List<StudioKeyframe> = emptyList(),
-        profile: ExportProfile = ExportProfile()
+        profile: ExportProfile = ExportProfile(),
+        tracks: List<StudioTrack> = emptyList()
     ) {
         if (transformer != null) {
             onError("A timeline export is already running.")
@@ -104,7 +105,15 @@ class TimelineExportManager(
                 ?.let { MaskEffectSettings.parse(it.parametersJson) }
                 ?.let { MaskEffect(it) }
             val videoEffects = filterEffects + gradeEffects + listOfNotNull(chromaKey, mask)
-            val clipItems = clips.sortedWith(compareBy<ProjectClip> { it.trackIndex }.thenBy { it.timelineStartMs }).map { clip ->
+            val hiddenVideoTrackIndices = tracks
+                .filter { it.type == com.vfxcreator.studio.data.TrackType.VIDEO && it.hidden }
+                .map { it.index }
+                .toSet()
+            val renderClips = clips.filter { it.trackIndex !in hiddenVideoTrackIndices }
+            require(renderClips.isNotEmpty()) { "All video tracks are hidden. Enable at least one video track before exporting." }
+            val hiddenTrackIds = tracks.filter { it.hidden }.map { it.id }.toSet()
+            val renderTextLayers = textLayers.filter { it.trackId !in hiddenTrackIds }
+            val clipItems = renderClips.sortedWith(compareBy<ProjectClip> { it.trackIndex }.thenBy { it.timelineStartMs }).map { clip ->
                 val sourceEnd = if (clip.sourceOutMs > clip.sourceInMs) {
                     clip.sourceOutMs
                 } else {
@@ -144,7 +153,7 @@ class TimelineExportManager(
                     Presentation.LAYOUT_SCALE_TO_FIT
                 )
                 val overlays = mutableListOf<androidx.media3.effect.TextureOverlay>()
-                textLayers.filter { layer ->
+                renderTextLayers.filter { layer ->
                     (layer.type == LayerType.TEXT || layer.type == LayerType.STICKER) && layer.durationMs > 0L
                 }.forEach { layer ->
                     overlays += TimelineTextOverlay(
