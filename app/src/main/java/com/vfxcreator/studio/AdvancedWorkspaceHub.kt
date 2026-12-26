@@ -92,7 +92,7 @@ fun AdvancedWorkspaceHub(database: com.vfxcreator.studio.data.ProjectDatabase, p
                 }
                 3 -> {
                     Text("Live OpenGL ES viewport supports touch rotation, X/Y/Z transforms, scale and Wavefront OBJ mesh import. Scene persistence, mesh editing and final-video rendering remain pending.", color = Color(0xFFFBBF24), fontSize = 10.sp)
-                    ThreeDViewportPanel()
+                    ThreeDViewportPanel(database = database, projectId = projectId)
                 }
                 4 -> Text("Text and sticker preview plus keyframe editor are available. Saved overlays and keyframes are rendered into full timeline MP4 export.", color = Color(0xFFFBBF24), fontSize = 10.sp)
                 5 -> {
