@@ -50,6 +50,18 @@ class TimelineEngineTest {
     }
 
     @Test
+    fun bezierInterpolationUsesEaseCurveAndStableEndpoints() {
+        val frames = listOf(
+            StudioKeyframe(1, 1, 1, "opacity", 0, 0f, InterpolationType.BEZIER),
+            StudioKeyframe(2, 1, 1, "opacity", 1000, 1f, InterpolationType.LINEAR)
+        )
+        assertEquals(0f, TimelineEngine.evaluateKeyframes(frames, 0, 0.5f), 0.0001f)
+        val midpoint = TimelineEngine.evaluateKeyframes(frames, 500, 0f)
+        assertEquals(0.802f, midpoint, 0.01f)
+        assertEquals(1f, TimelineEngine.evaluateKeyframes(frames, 1000, 0f), 0.0001f)
+    }
+
+    @Test
     fun keyframesAreEvaluatedInTimeOrderRegardlessOfInputOrder() {
         val frames = listOf(
             StudioKeyframe(2, 1, 1, "rotation", 1000, 10f, InterpolationType.LINEAR),
