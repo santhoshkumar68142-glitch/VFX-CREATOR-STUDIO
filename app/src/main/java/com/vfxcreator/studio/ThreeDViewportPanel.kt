@@ -5,18 +5,18 @@ import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -32,39 +32,70 @@ import javax.microedition.khronos.opengles.GL10
 @Composable
 fun ThreeDViewportPanel() {
     var rotationSpeed by remember { mutableStateOf(1f) }
-    var cubeRenderer by remember { mutableStateOf<CubeRenderer?>(null) }
+    var rotationX by remember { mutableStateOf(25f) }
+    var rotationY by remember { mutableStateOf(-30f) }
+    var rotationZ by remember { mutableStateOf(0f) }
+    var objectScale by remember { mutableStateOf(1f) }
+    var autoRotate by remember { mutableStateOf(true) }
+    var renderer by remember { mutableStateOf<CubeRenderer?>(null) }
 
     Surface(color = Color(0xFF111827), shape = RoundedCornerShape(12.dp)) {
-        Column(
-            Modifier.fillMaxWidth().padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("LIVE 3D VIEWPORT", color = Color.White, fontSize = 11.sp)
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("LIVE 3D VIEWPORT • OBJECT TRANSFORM", color = Color.White, fontSize = 11.sp)
             AndroidView(
                 factory = { context ->
                     GLSurfaceView(context).apply {
                         setEGLContextClientVersion(2)
-                        val renderer = CubeRenderer()
-                        cubeRenderer = renderer
-                        setRenderer(renderer)
+                        val created = CubeRenderer()
+                        renderer = created
+                        setRenderer(created)
                         renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
-                        renderer.speed = rotationSpeed
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(220.dp),
-                update = { view ->
-                    cubeRenderer?.speed = rotationSpeed
+                update = {
+                    renderer?.apply {
+                        this.rotationX = rotationX
+                        this.rotationY = rotationY
+                        this.rotationZ = rotationZ
+                        this.objectScale = objectScale
+                        this.speed = rotationSpeed
+                        this.autoRotate = autoRotate
+                    }
                 }
             )
-            Text("Rotation speed: ${String.format(java.util.Locale.US, "%.1f", rotationSpeed)}x", color = Color(0xFFA7A4B8), fontSize = 10.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Button(onClick = { autoRotate = !autoRotate }, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6D4BC3))) {
+                    Text(if (autoRotate) "AUTO ROTATE: ON" else "AUTO ROTATE: OFF", fontSize = 9.sp)
+                }
+                OutlinedButton(onClick = {
+                    rotationX = 25f; rotationY = -30f; rotationZ = 0f
+                    objectScale = 1f; rotationSpeed = 1f; autoRotate = true
+                }, modifier = Modifier.weight(1f)) { Text("RESET OBJECT", fontSize = 9.sp) }
+            }
+            Text("X rotation: " + rotationX.toInt() + "°", color = Color(0xFFA7A4B8), fontSize = 10.sp)
+            Slider(value = rotationX, onValueChange = { rotationX = it }, valueRange = -180f..180f)
+            Text("Y rotation: " + rotationY.toInt() + "°", color = Color(0xFFA7A4B8), fontSize = 10.sp)
+            Slider(value = rotationY, onValueChange = { rotationY = it }, valueRange = -180f..180f)
+            Text("Z rotation: " + rotationZ.toInt() + "°", color = Color(0xFFA7A4B8), fontSize = 10.sp)
+            Slider(value = rotationZ, onValueChange = { rotationZ = it }, valueRange = -180f..180f)
+            Text("Object scale: " + String.format(java.util.Locale.US, "%.2f", objectScale) + "x", color = Color(0xFFA7A4B8), fontSize = 10.sp)
+            Slider(value = objectScale, onValueChange = { objectScale = it }, valueRange = 0.4f..1.6f)
+            Text("Auto rotation speed: " + String.format(java.util.Locale.US, "%.1f", rotationSpeed) + "x", color = Color(0xFFA7A4B8), fontSize = 10.sp)
             Slider(value = rotationSpeed, onValueChange = { rotationSpeed = it }, valueRange = 0f..3f)
-            Text("OpenGL ES 2.0 • real-time 3D preview. Scene editing, mesh import and final-video rendering remain separate integration tasks.", color = Color(0xFFFBBF24), fontSize = 9.sp)
+            Text("OpenGL ES 2.0 • live X/Y/Z rotation and scale controls. Mesh import, scene persistence and 3D-to-video rendering are not yet connected.", color = Color(0xFFFBBF24), fontSize = 9.sp)
         }
     }
 }
 
 private class CubeRenderer : GLSurfaceView.Renderer {
-    @Volatile var speed: Float = 1f
+    @Volatile var speed = 1f
+    @Volatile var rotationX = 25f
+    @Volatile var rotationY = -30f
+    @Volatile var rotationZ = 0f
+    @Volatile var objectScale = 1f
+    @Volatile var autoRotate = true
     private var program = 0
     private var vertexBuffer: FloatBuffer? = null
     private var indexBuffer: ShortBuffer? = null
@@ -86,20 +117,16 @@ private class CubeRenderer : GLSurfaceView.Renderer {
             GLES20.glLinkProgram(it)
         }
         val vertices = floatArrayOf(
-            -1f,-1f,-1f, 1f,0.25f,0.25f,  1f,-1f,-1f, 1f,0.45f,0.2f,
-             1f, 1f,-1f, 1f,0.7f,0.2f, -1f, 1f,-1f, 0.9f,0.8f,0.2f,
-            -1f,-1f, 1f, 0.2f,0.65f,1f,  1f,-1f, 1f, 0.2f,0.8f,0.95f,
-             1f, 1f, 1f, 0.3f,0.95f,0.75f, -1f, 1f, 1f, 0.3f,0.85f,0.55f
+            -1f,-1f,-1f, 1f,0.25f,0.25f, 1f,-1f,-1f, 1f,0.45f,0.2f,
+            1f,1f,-1f, 1f,0.7f,0.2f, -1f,1f,-1f, 0.9f,0.8f,0.2f,
+            -1f,-1f,1f, 0.2f,0.65f,1f, 1f,-1f,1f, 0.2f,0.8f,0.95f,
+            1f,1f,1f, 0.3f,0.95f,0.75f, -1f,1f,1f, 0.3f,0.85f,0.55f
         )
-        val indices = shortArrayOf(
-            0,1,2, 0,2,3, 4,6,5, 4,7,6,
-            0,4,5, 0,5,1, 3,2,6, 3,6,7,
-            1,5,6, 1,6,2, 0,3,7, 0,7,4
-        )
-        vertexBuffer = ByteBuffer.allocateDirect(vertices.size * 4)
-            .order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(vertices); position(0) }
-        indexBuffer = ByteBuffer.allocateDirect(indices.size * 2)
-            .order(ByteOrder.nativeOrder()).asShortBuffer().apply { put(indices); position(0) }
+        val indices = shortArrayOf(0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,3,2,6,3,6,7,1,5,6,1,6,2,0,3,7,0,7,4)
+        vertexBuffer = ByteBuffer.allocateDirect(vertices.size * 4).order(ByteOrder.nativeOrder())
+            .asFloatBuffer().apply { put(vertices); position(0) }
+        indexBuffer = ByteBuffer.allocateDirect(indices.size * 2).order(ByteOrder.nativeOrder())
+            .asShortBuffer().apply { put(indices); position(0) }
         startTime = System.nanoTime()
     }
 
@@ -114,11 +141,14 @@ private class CubeRenderer : GLSurfaceView.Renderer {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         if (program == 0) return
         val seconds = (System.nanoTime() - startTime) / 1_000_000_000f
+        val offset = if (autoRotate) seconds * 35f * speed else 0f
         Matrix.setIdentityM(model, 0)
-        Matrix.rotateM(model, 0, seconds * 35f * speed, 0.4f, 1f, 0.2f)
+        Matrix.rotateM(model, 0, rotationX + offset * 0.4f, 1f, 0f, 0f)
+        Matrix.rotateM(model, 0, rotationY + offset, 0f, 1f, 0f)
+        Matrix.rotateM(model, 0, rotationZ + offset * 0.2f, 0f, 0f, 1f)
+        Matrix.scaleM(model, 0, objectScale, objectScale, objectScale)
         Matrix.multiplyMM(viewModel, 0, view, 0, model, 0)
         Matrix.multiplyMM(mvp, 0, projection, 0, viewModel, 0)
-
         GLES20.glUseProgram(program)
         val position = GLES20.glGetAttribLocation(program, "aPosition")
         val color = GLES20.glGetAttribLocation(program, "aColor")
